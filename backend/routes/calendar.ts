@@ -6,6 +6,7 @@ import logger from '../services/logger';
 import { authenticateStaff, requireFeature } from '../middleware';
 import { buildAuthUrl, exchangeCodeForTokens, syncStaffCalendar, getCalendarStatus } from '../services/google-calendar';
 import { buildSmtpAuthUrl, exchangeCodeForSmtpTokens, getSmtpAccessToken, getSmtpStatus, deleteSmtpTokens, storeSmtpTokens } from '../services/google-smtp';
+import { createEmailTransporterWithGoogle } from '../services/email';
 
 const FRONTEND_URL = config.FRONTEND_URL;
 
@@ -220,6 +221,69 @@ export default function calendarRoutes() {
     } catch (err: any) {
       logger.error('SMTP disconnect error:', err);
       res.status(500).json({ error: 'Error disconnecting SMTP' });
+    }
+  });
+
+  router.post('/api/smtp/test', authenticateStaff, async (req, res) => {
+    try {
+      const tenantId = (req as any).user?.tenant_id;
+      if (!tenantId) return res.status(401).json({ error: 'Staff required' });
+
+      const tenant = await queryOne(
+        'SELECT id, business_name, notification_email, smtp_email, smtp_password FROM tenants WHERE id = $1',
+        [tenantId]
+      );
+      if (!tenant) return res.status(404).json({ error: 'Tenant not found' });
+
+      const targetEmail = req.body?.to || tenant.notification_email || (req as any).user?.email || tenant.smtp_email;
+      if (!targetEmail) {
+        return res.status(400).json({ error: 'No se encontró una dirección de correo de destino para la prueba.' });
+      }
+
+      const smtpEmail = req.body?.smtp_email || tenant.smtp_email;
+      const smtpPass = req.body?.smtp_password || tenant.smtp_password;
+
+      const transporter = await createEmailTransporterWithGoogle(smtpEmail, smtpPass, tenantId);
+      if (!transporter) {
+        return res.status(400).json({
+          error: 'No hay configuración de correo activa. Conecta tu cuenta de Google o guarda tu usuario y contraseña de aplicación SMTP.',
+        });
+      }
+
+      const senderFrom = smtpEmail || process.env.SMTP_USER || 'no-reply@velsoie.com';
+      const senderName = tenant.business_name || 'Velsoie';
+
+      await transporter.sendMail({
+        from: `"${senderName}" <${senderFrom}>`,
+        to: targetEmail,
+        subject: `[Prueba de Correo] Configuración exitosa de ${senderName}`,
+        html: `
+          <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 28px 24px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff; color: #1e293b;">
+            <div style="margin-bottom: 20px;">
+              <span style="background: #ecfdf5; color: #059669; font-weight: 600; font-size: 12px; padding: 4px 10px; border-radius: 9999px; text-transform: uppercase; letter-spacing: 0.5px;">Prueba Exitosa</span>
+            </div>
+            <h2 style="color: #0f172a; margin: 0 0 12px 0; font-size: 20px; font-weight: 700;">¡Tu correo está listo para enviar notificaciones! 🎉</h2>
+            <p style="color: #475569; font-size: 14px; line-height: 1.6; margin: 0 0 16px 0;">
+              Hola, este es un mensaje de prueba para verificar que la cuenta de correo de <strong>${senderName}</strong> está conectada correctamente.
+            </p>
+            <div style="margin: 20px 0; padding: 16px; background: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0; font-size: 13px; line-height: 1.6;">
+              <p style="margin: 0 0 6px 0; color: #64748b;"><strong>Remitente que verán tus clientes:</strong> <span style="color: #0f172a;">${senderFrom}</span></p>
+              <p style="margin: 0; color: #64748b;"><strong>Destinatario de la prueba:</strong> <span style="color: #0f172a;">${targetEmail}</span></p>
+            </div>
+            <p style="color: #475569; font-size: 13px; line-height: 1.6; margin: 0 0 20px 0;">
+              A partir de ahora, cuando tus clientes agenden, reprogramen o reciban recordatorios, los correos saldrán directamente desde tu dirección con el nombre de tu negocio.
+            </p>
+            <div style="border-top: 1px solid #f1f5f9; padding-top: 16px; font-size: 12px; color: #94a3b8;">
+              Enviado desde el sistema de gestión de turnos Velsoie.
+            </div>
+          </div>
+        `,
+      });
+
+      res.json({ success: true, message: `Correo de prueba enviado con éxito a ${targetEmail}` });
+    } catch (err: any) {
+      logger.error('SMTP test error:', err);
+      res.status(400).json({ error: err.message || 'Error al enviar correo de prueba' });
     }
   });
 

@@ -337,7 +337,9 @@ export default function(createMercadoPagoPreference, MP_CURRENCY, MP_LOCALE, MP_
         [req.user.tenant_id]
       );
       if (!tenant) return res.status(404).json({ error: 'Peluquería no encontrada' });
+      const smtpPasswordSet = !!(tenant.smtp_password && String(tenant.smtp_password).length > 0);
       delete tenant.smtp_password;
+      tenant.smtp_password_set = smtpPasswordSet;
       const servicesResult = await query(
         `SELECT id, name, duration, price, active, image FROM services WHERE tenant_id = $1 AND active = true ORDER BY name`,
         [req.user.tenant_id]
@@ -720,6 +722,8 @@ export default function(createMercadoPagoPreference, MP_CURRENCY, MP_LOCALE, MP_
   const settingsValidation = [
     body('business_name').optional().trim().isLength({ min: 2, max: 100 }).escape(),
     body('notification_email').optional().isEmail().normalizeEmail(),
+    body('smtp_email').optional({ values: 'falsy' }).isEmail().normalizeEmail(),
+    body('smtp_password').optional().isString().isLength({ max: 200 }),
     body('brand_primary_color').optional().matches(/^#[0-9a-fA-F]{6}$/).withMessage('Color inválido'),
     body('brand_secondary_color').optional().matches(/^#[0-9a-fA-F]{6}$/).withMessage('Color inválido'),
     body('landing_background_color').optional().matches(/^#[0-9a-fA-F]{6}$/).withMessage('Color inválido'),
@@ -745,13 +749,17 @@ export default function(createMercadoPagoPreference, MP_CURRENCY, MP_LOCALE, MP_
       const { sql, params } = buildTenantUpdateQuery(req.user.tenant_id, req.body);
       const result = await query(sql, params);
       if (result.rows.length === 0) return res.status(404).json({ error: 'Peluquería no encontrada' });
+      const tenantRow = result.rows[0];
+      const smtpPasswordSet = !!(tenantRow.smtp_password && String(tenantRow.smtp_password).length > 0);
+      delete tenantRow.smtp_password;
+      tenantRow.smtp_password_set = smtpPasswordSet;
 
       const servicesResult = await query(
         `SELECT id, name, duration, price, category, description, active, image FROM services WHERE tenant_id = $1 AND active = true ORDER BY name`,
         [req.user.tenant_id]
       );
 
-      res.json({ message: 'Configuración actualizada', tenant: result.rows[0], services: servicesResult.rows });
+      res.json({ message: 'Configuración actualizada', tenant: tenantRow, services: servicesResult.rows });
     } catch (err: any) {
       logger.error('Error updating tenant:', err);
       res.status(500).json({ error: 'Error al actualizar configuración' });

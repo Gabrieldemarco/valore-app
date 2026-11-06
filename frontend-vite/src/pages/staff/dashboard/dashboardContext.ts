@@ -93,6 +93,7 @@ export interface TenantSettings {
   slug?: string;
   smtp_email?: string;
   smtp_password?: string;
+  smtp_password_set?: boolean;
   opening_hours?: { startHour: number; endHour: number; workDays: number[] };
   reminder_hours?: number;
   captcha_enabled?: boolean;
@@ -132,6 +133,11 @@ export interface CalendarStatus {
   staff_name?: string;
 }
 
+export interface SmtpStatus {
+  connected: boolean;
+  google_email?: string;
+}
+
 export type Tab = 'list' | 'calendar' | 'billing' | 'staff' | 'services' | 'categories' | 'clients' | 'analytics' | 'coupons' | 'waitlist' | 'products' | 'pos';
 
 export interface Toast {
@@ -167,6 +173,7 @@ export interface DashboardContextType {
   clientsList: ClientSummary[];
   productsList: ProductItem[];
   calendarStatus: CalendarStatus;
+  smtpStatus: SmtpStatus;
   analyticsSummary: AnalyticsSummary | null;
   revenueByMonth: { month: string; appointments: number; revenue: number }[];
   topServices: { service: string; count: number; avg_price: number }[];
@@ -206,6 +213,7 @@ export interface DashboardContextType {
   loadProducts: () => Promise<void>;
   loadAnalytics: (isRefresh?: boolean, range?: string) => Promise<void>;
   loadCalendarStatus: () => Promise<void>;
+  loadSmtpStatus: () => Promise<void>;
   loadInvoices: () => Promise<void>;
   flatCats: { id: number; name: string; depth: number }[];
   couponsList: Record<string, unknown>[];

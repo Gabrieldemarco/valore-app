@@ -8,7 +8,7 @@ import DashboardContext from './dashboardContext';
 import type {
   Appointment, PlanInfo, Invoice, StaffMember, ServiceItem,
   CategoryItem, TenantSettings, ClientSummary, ProductItem,
-   CalendarStatus, AnalyticsSummary, Tab, Toast, DashboardContextType,
+   CalendarStatus, SmtpStatus, AnalyticsSummary, Tab, Toast, DashboardContextType,
 } from './dashboardContext';
 import { useDashboardData } from './hooks/useDashboardData';
 import { useDashboardSync } from './hooks/useDashboardSync';
@@ -37,6 +37,7 @@ export default function DashboardProvider({ children }: { children: ReactNode })
   const [clientsList, setClientsList] = useState<ClientSummary[]>([]);
   const [productsList, setProductsList] = useState<ProductItem[]>([]);
   const [calendarStatus, setCalendarStatus] = useState<CalendarStatus>({ connected: false });
+  const [smtpStatus, setSmtpStatus] = useState<SmtpStatus>({ connected: false });
   const [couponsList, setCouponsList] = useState<Record<string, unknown>[]>([]);
   const [blockedDates, setBlockedDates] = useState<{ id: number; date: string; reason: string }[]>([]);
 
@@ -76,14 +77,14 @@ export default function DashboardProvider({ children }: { children: ReactNode })
 
   const {
     loadAppointments, loadServices, loadCategories, loadClients, loadProducts,
-     loadCalendarStatus, loadInvoices, loadAnalytics,
+     loadCalendarStatus, loadSmtpStatus, loadInvoices, loadAnalytics,
   } = useDashboardData({
     filterStatus, filterDate, filterMode, selectedStaff, page,
     analyticsDateRange, activeTab, addToast, t,
     setSettings, setOpeningHours, setPlan,
     setAppointments, setInvoices, setStaffList,
     setServicesList, setCategories, setClientsList,
-    setProductsList,     setCalendarStatus,
+    setProductsList,     setCalendarStatus, setSmtpStatus,
     setBlockedDates, setTotalPages, setTotalAppointments,
     setLoading, setAnalyticsSummary, setRevenueByMonth,
     setTopServices, setRevenueByStaff, setAnalyticsLoading,
@@ -184,6 +185,7 @@ export default function DashboardProvider({ children }: { children: ReactNode })
     clientsList,
     productsList,
     calendarStatus,
+    smtpStatus,
     analyticsSummary,
     revenueByMonth,
     topServices,
@@ -204,14 +206,14 @@ export default function DashboardProvider({ children }: { children: ReactNode })
     clientHistory, clientHistoryLoading,
     openClientHistory,
     loadAppointments, loadServices, loadCategories, loadClients, loadProducts,
-    loadCalendarStatus, loadInvoices, loadAnalytics,
+    loadCalendarStatus, loadSmtpStatus, loadInvoices, loadAnalytics,
     flatCats,
     couponsList, setCouponsList,
     blockedDates, setBlockedDates,
     staffName,
   }), [
     activeTab, showSettings, settings, openingHours, plan, appointments, invoices,
-     staffList, servicesList, categories, clientsList, productsList, calendarStatus,
+     staffList, servicesList, categories, clientsList, productsList, calendarStatus, smtpStatus,
      couponsList, blockedDates,
     analyticsSummary, revenueByMonth, topServices, revenueByStaff,
     analyticsLoading, analyticsError, analyticsDateRange,
@@ -221,7 +223,7 @@ export default function DashboardProvider({ children }: { children: ReactNode })
     flatCats, staffName,
     addToast, openClientHistory,
     loadAppointments, loadServices, loadCategories, loadClients, loadProducts,
-     loadAnalytics, loadCalendarStatus, loadInvoices,
+     loadAnalytics, loadCalendarStatus, loadSmtpStatus, loadInvoices,
   ]);
 
   return (

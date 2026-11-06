@@ -3,7 +3,7 @@ import { api, clearApiCache } from '../../../../api/client';
 import type {
   Appointment, PlanInfo, Invoice, StaffMember, ServiceItem,
   CategoryItem, TenantSettings, ClientSummary, ProductItem,
-   CalendarStatus, AnalyticsSummary, Tab,
+   CalendarStatus, SmtpStatus, AnalyticsSummary, Tab,
 } from '../dashboardContext';
 
 export interface DashboardDataParams {
@@ -27,6 +27,7 @@ export interface DashboardDataParams {
   setClientsList: React.Dispatch<React.SetStateAction<ClientSummary[]>>;
   setProductsList: React.Dispatch<React.SetStateAction<ProductItem[]>>;
   setCalendarStatus: React.Dispatch<React.SetStateAction<CalendarStatus>>;
+  setSmtpStatus: React.Dispatch<React.SetStateAction<SmtpStatus>>;
   setBlockedDates: React.Dispatch<React.SetStateAction<{ id: number; date: string; reason: string }[]>>;
   setTotalPages: React.Dispatch<React.SetStateAction<number>>;
   setTotalAppointments: React.Dispatch<React.SetStateAction<number>>;
@@ -48,7 +49,7 @@ export function useDashboardData(params: DashboardDataParams) {
     setSettings, setOpeningHours, setPlan,
     setAppointments, setInvoices, setStaffList,
     setServicesList, setCategories, setClientsList,
-    setProductsList, setCalendarStatus,
+    setProductsList, setCalendarStatus, setSmtpStatus,
     setBlockedDates, setTotalPages, setTotalAppointments,
     setLoading, setAnalyticsSummary, setRevenueByMonth,
     setTopServices, setRevenueByStaff, setAnalyticsLoading,
@@ -124,6 +125,13 @@ export function useDashboardData(params: DashboardDataParams) {
     } catch { /* silent */ }
   }, [setCalendarStatus]);
 
+  const loadSmtpStatus = useCallback(async () => {
+    try {
+      const data = await api.get<SmtpStatus>('/api/smtp/status');
+      setSmtpStatus(data);
+    } catch { /* silent */ }
+  }, [setSmtpStatus]);
+
   const loadInvoices = useCallback(async () => {
     try {
       const data = await api.get<{ invoices: Invoice[] }>('/api/tenant/invoices');
@@ -176,8 +184,9 @@ export function useDashboardData(params: DashboardDataParams) {
     loadCategories();
     loadClients();
     loadProducts();
-     loadCalendarStatus();
-     api.get<{ blockedDates: { id: number; date: string; reason: string }[] }>('/api/tenant/blocked-dates')
+    loadCalendarStatus();
+    loadSmtpStatus();
+    api.get<{ blockedDates: { id: number; date: string; reason: string }[] }>('/api/tenant/blocked-dates')
       .then(d => setBlockedDates(d.blockedDates)).catch(() => {});
 
     const params = new URLSearchParams(window.location.search);
@@ -187,7 +196,7 @@ export function useDashboardData(params: DashboardDataParams) {
     else if (payment === 'pending') { addToast(t('staffDashboard.toastPaymentPending'), 'success'); window.history.replaceState({}, '', window.location.pathname); }
     const billing = params.get('billing');
     if (billing === '1') setActiveTab('billing');
-  }, [loadServices, loadCategories, loadClients, loadProducts, loadCalendarStatus, addToast, t, setSettings, setOpeningHours, setPlan, setInvoices, setStaffList, setBlockedDates, setActiveTab]);
+  }, [loadServices, loadCategories, loadClients, loadProducts, loadCalendarStatus, loadSmtpStatus, addToast, t, setSettings, setOpeningHours, setPlan, setInvoices, setStaffList, setBlockedDates, setActiveTab]);
 
   useEffect(() => { loadAppointments(); }, [loadAppointments]);
 
@@ -199,8 +208,9 @@ export function useDashboardData(params: DashboardDataParams) {
     loadCategories,
     loadClients,
     loadProducts,
-     loadCalendarStatus,
-     loadInvoices,
+    loadCalendarStatus,
+    loadSmtpStatus,
+    loadInvoices,
     loadAnalytics,
   };
 }
