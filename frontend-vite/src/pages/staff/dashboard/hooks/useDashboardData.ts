@@ -177,13 +177,17 @@ export function useDashboardData(params: DashboardDataParams) {
       setSettings(d.tenant);
       if (d.tenant.opening_hours) setOpeningHours(d.tenant.opening_hours);
     }).catch(() => {});
-    api.get<{ tenant: PlanInfo }>('/api/tenant/plan').then(d => setPlan(d.tenant)).catch(() => {});
+    api.get<{ tenant: PlanInfo }>('/api/tenant/plan').then(d => {
+      setPlan(d.tenant);
+      if (d.tenant.features?.some(feature => ['products', 'pos_full', 'pos_basic'].includes(feature))) {
+        void loadProducts();
+      }
+    }).catch(() => {});
     api.get<{ invoices: Invoice[] }>('/api/tenant/invoices').then(d => setInvoices(d.invoices)).catch(() => {});
     api.get<{ staff: StaffMember[] }>('/api/tenant/staff').then(d => setStaffList(d.staff)).catch(() => {});
     loadServices();
     loadCategories();
     loadClients();
-    loadProducts();
     loadCalendarStatus();
     loadSmtpStatus();
     api.get<{ blockedDates: { id: number; date: string; reason: string }[] }>('/api/tenant/blocked-dates')

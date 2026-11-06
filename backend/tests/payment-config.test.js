@@ -22,6 +22,12 @@ describe('PLANS', () => {
     expect(PLANS.estandar.price).toBeGreaterThan(0);
   });
 
+  it('incluye POS básico en los planes free, basico y estandar', () => {
+    expect(PLANS.free.features).toContain('pos_basic');
+    expect(PLANS.basico.features).toContain('pos_basic');
+    expect(PLANS.estandar.features).toContain('pos_basic');
+  });
+
   it('mantiene Stripe en USD aunque el entorno solicite otra moneda', () => {
     const current = process.env.STRIPE_CURRENCY;
     process.env.STRIPE_CURRENCY = 'UYU';
