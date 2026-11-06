@@ -18,7 +18,7 @@ router.use(authenticateStaff);
 router.get('/tenant/website', async (req: any, res) => {
   logger.debug('[website.ts] GET /tenant/website handler called');
   try {
-    const tenantId = req.tenantId;
+    const tenantId = req.user.tenant_id;
     
     const result = await queryOne(
       `SELECT config, status, published_at, updated_at 
@@ -50,7 +50,7 @@ router.get('/tenant/website', async (req: any, res) => {
 // POST /api/tenant/website - Create or update website config (save draft)
 const saveWebsiteConfig = async (req: any, res: any) => {
   try {
-    const tenantId = req.tenantId;
+    const tenantId = req.user.tenant_id;
     const { config, status = 'draft' } = req.body;
     
     const validation = SiteConfigSchema.safeParse(config);
@@ -126,7 +126,7 @@ router.put('/tenant/website',
 // DELETE /api/tenant/website - Delete website config
 router.delete('/tenant/website', async (req: any, res) => {
   try {
-    const tenantId = req.tenantId;
+    const tenantId = req.user.tenant_id;
     
     await query('DELETE FROM tenant_websites WHERE tenant_id = $1', [tenantId]);
     
@@ -145,7 +145,7 @@ router.delete('/tenant/website', async (req: any, res) => {
 // POST /api/tenant/website/preview - Generate preview token
 router.post('/tenant/website/preview', async (req: any, res) => {
   try {
-    const tenantId = req.tenantId;
+    const tenantId = req.user.tenant_id;
     const { config } = req.body;
     
     if (!config) {
@@ -187,7 +187,7 @@ router.post('/tenant/website/preview', async (req: any, res) => {
 // POST /api/tenant/website/publish - Publish current draft
 router.post('/tenant/website/publish', async (req: any, res) => {
   try {
-    const tenantId = req.tenantId;
+    const tenantId = req.user.tenant_id;
     
     const result = await query(
       `UPDATE tenant_websites 
@@ -213,9 +213,9 @@ router.post('/tenant/website/publish', async (req: any, res) => {
 });
 
 // POST /api/tenant/website/unpublish - Unpublish site
-router.post('/api/tenant/website/unpublish', async (req: any, res) => {
+router.post('/tenant/website/unpublish', async (req: any, res) => {
   try {
-    const tenantId = req.tenantId;
+    const tenantId = req.user.tenant_id;
     
     await query(
       `UPDATE tenant_websites 
@@ -238,7 +238,7 @@ router.post('/api/tenant/website/unpublish', async (req: any, res) => {
 
 router.post('/tenant/website/images', async (req: any, res) => {
   try {
-    const tenantId = req.tenantId;
+    const tenantId = req.user.tenant_id;
     const { image, filename, blockId, blockType } = req.body;
     
     if (!image) {
@@ -294,7 +294,7 @@ router.post('/tenant/website/images', async (req: any, res) => {
 
 router.delete('/tenant/website/images', async (req: any, res) => {
   try {
-    const tenantId = req.tenantId;
+    const tenantId = req.user.tenant_id;
     const { url } = req.body;
     
     if (!url || !url.startsWith(`/uploads/websites/${tenantId}/`)) {
