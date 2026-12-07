@@ -332,7 +332,7 @@ export default function(createMercadoPagoPreference, MP_CURRENCY, MP_LOCALE, MP_
                 landing_background_color, landing_hero_height, landing_hero_width,
                 landing_primary_text_color, landing_secondary_text_color,
                 landing_primary_font, landing_secondary_font,
-                captcha_enabled
+                captcha_enabled, reviews_enabled
           FROM tenants WHERE id = $1`,
         [req.user.tenant_id]
       );
@@ -648,7 +648,7 @@ export default function(createMercadoPagoPreference, MP_CURRENCY, MP_LOCALE, MP_
       opening_hours, lat, lng,
       landing_background_color, landing_hero_height, landing_hero_width,
       landing_primary_text_color, landing_secondary_text_color,
-      landing_primary_font, landing_secondary_font, reminder_hours, captcha_enabled,
+      landing_primary_font, landing_secondary_font, reminder_hours, captcha_enabled, reviews_enabled,
     } = body;
 
     const sql = `UPDATE tenants SET
@@ -684,8 +684,9 @@ export default function(createMercadoPagoPreference, MP_CURRENCY, MP_LOCALE, MP_
              reminder_hours=COALESCE($30::INTEGER,reminder_hours),
              timezone=COALESCE($31,timezone),
              captcha_enabled=COALESCE($32::BOOLEAN,captcha_enabled),
+             reviews_enabled=COALESCE($33::BOOLEAN,reviews_enabled),
              updated_at=NOW()
-            WHERE id=$33 RETURNING *`;
+            WHERE id=$34 RETURNING *`;
 
     const params = [
       business_name, business_address, business_phone,
@@ -711,6 +712,7 @@ export default function(createMercadoPagoPreference, MP_CURRENCY, MP_LOCALE, MP_
       reminder_hours !== undefined ? parseInt(reminder_hours, 10) : null,
       timezone,
       captcha_enabled !== undefined ? captcha_enabled : null,
+      reviews_enabled !== undefined ? reviews_enabled : null,
       tenantId,
     ];
 
@@ -729,6 +731,7 @@ export default function(createMercadoPagoPreference, MP_CURRENCY, MP_LOCALE, MP_
     body('landing_secondary_text_color').optional().matches(/^#[0-9a-fA-F]{6}$/).withMessage('Color inválido'),
     body('timezone').optional().trim().isLength({ min: 1, max: 100 }).custom(isValidTimeZone).withMessage('Zona horaria inválida'),
     body('captcha_enabled').optional().isBoolean().withMessage('captcha_enabled debe ser booleano'),
+    body('reviews_enabled').optional().isBoolean().withMessage('reviews_enabled debe ser booleano'),
   ];
 
   router.put('/tenant/settings', authenticateStaff, checkTenantActive, checkTrialExpiration, settingsValidation, validate, async (req, res) => {
@@ -1121,23 +1124,27 @@ export default function(createMercadoPagoPreference, MP_CURRENCY, MP_LOCALE, MP_
 
   router.get('/tenant/reviews', authenticateStaff, checkTenantActive, async (req, res) => {
     try {
+      const tenant = await queryOne('SELECT reviews_enabled FROM tenants WHERE id = $1', [req.user.tenant_id]);
       const result = await query(
-        'SELECT id, client_name, rating, comment, approved, created_at FROM reviews WHERE tenant_id = $1 ORDER BY created_at DESC',
+        'SELECT id, client_name, rating, comment, reply, approved, created_at FROM reviews WHERE tenant_id = $1 ORDER BY created_at DESC',
         [req.user.tenant_id]
       );
-      res.json({ reviews: result.rows });
+      res.json({ reviews: result.rows, enabled: tenant?.reviews_enabled !== false });
     } catch (err: any) {
       logger.error(err);
       res.status(500).json({ error: 'Error al cargar reseñas' });
     }
   });
 
-  router.put('/tenant/reviews/:id', authenticateStaff, checkTenantActive, async (req, res) => {
+  router.put('/tenant/reviews/:id', authenticateStaff, checkTenantActive, [
+    body('approved').optional().isBoolean(),
+    body('reply').optional().isString().trim().isLength({ max: 1000 }),
+  ], validate, async (req, res) => {
     try {
-      const { approved } = req.body;
+      const { approved, reply } = req.body;
       const result = await query(
-        `UPDATE reviews SET approved = COALESCE($1, approved) WHERE id = $2 AND tenant_id = $3 RETURNING id, client_name, rating, comment, approved, created_at`,
-        [approved !== undefined ? approved : null, req.params.id, req.user.tenant_id]
+        `UPDATE reviews SET approved = COALESCE($1, approved), reply = COALESCE($2, reply) WHERE id = $3 AND tenant_id = $4 RETURNING id, client_name, rating, comment, reply, approved, created_at`,
+        [approved !== undefined ? approved : null, reply !== undefined ? reply.trim() : null, req.params.id, req.user.tenant_id]
       );
       if (result.rows.length === 0) return res.status(404).json({ error: 'Reseña no encontrada' });
       res.json({ review: result.rows[0] });

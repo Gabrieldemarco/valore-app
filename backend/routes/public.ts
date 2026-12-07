@@ -642,8 +642,8 @@ export default function(generateAvailableSlots, appointmentLimiter, publicLimite
         images: imagesByService[s.id] || [],
       }));
 
-      const reviews = await query(
-        `SELECT id, client_name, rating, comment, created_at FROM reviews WHERE tenant_id=$1 AND approved=true ORDER BY created_at DESC`,
+      const reviews = req.tenant.reviews_enabled === false ? { rows: [] } : await query(
+        `SELECT id, client_name, rating, comment, reply, created_at FROM reviews WHERE tenant_id=$1 AND approved=true ORDER BY created_at DESC`,
         [req.tenant.id]
       );
 
@@ -674,6 +674,7 @@ export default function(generateAvailableSlots, appointmentLimiter, publicLimite
           landing_primary_font: req.tenant.landing_primary_font,
           landing_secondary_font: req.tenant.landing_secondary_font,
           captcha_enabled: req.tenant.captcha_enabled || false,
+          reviews_enabled: req.tenant.reviews_enabled !== false,
         },
         services: servicesWithImages,
         reviews: reviews.rows,
@@ -937,8 +938,9 @@ export default function(generateAvailableSlots, appointmentLimiter, publicLimite
 
   router.get('/:slug/reviews', identifyTenant, requireActivePublicTenant, async (req, res) => {
     try {
+      if (req.tenant.reviews_enabled === false) return res.json({ reviews: [], enabled: false });
       const reviews = await query(
-        `SELECT id, client_name, rating, comment, created_at FROM reviews WHERE tenant_id=$1 AND approved=true ORDER BY created_at DESC`,
+        `SELECT id, client_name, rating, comment, reply, created_at FROM reviews WHERE tenant_id=$1 AND approved=true ORDER BY created_at DESC`,
         [req.tenant.id]
       );
       res.json({ reviews: reviews.rows });
@@ -954,6 +956,7 @@ export default function(generateAvailableSlots, appointmentLimiter, publicLimite
     body('comment').optional().trim().isLength({ max: 1000 }).escape(),
   ], validate, async (req, res) => {
     try {
+      if (req.tenant.reviews_enabled === false) return res.status(403).json({ error: 'Este negocio no está recibiendo reseñas' });
       const { clientName, rating, comment } = req.body;
       const result = await query(
         `INSERT INTO reviews (tenant_id, client_name, rating, comment, approved)

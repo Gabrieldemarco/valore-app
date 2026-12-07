@@ -100,6 +100,68 @@ export default function(apiLimiter) {
     } catch (err: any) { logger.error(err); res.status(500).json({ error: 'Error al cargar perfil' }); }
   });
 
+  router.get('/client/reviews', authenticate(['client']), async (req, res) => {
+    try {
+      const user = await queryOne('SELECT phone FROM users WHERE id = $1', [req.user.id]);
+      const reviews = await query(
+        `SELECT r.id, r.rating, r.comment, r.reply, r.approved, r.created_at,
+                t.business_name, t.slug, a.service, a.appointment_date, r.appointment_id
+         FROM reviews r
+         JOIN tenants t ON t.id = r.tenant_id
+         LEFT JOIN appointments a ON a.id = r.appointment_id
+         WHERE r.client_user_id = $1
+         ORDER BY r.created_at DESC`,
+        [req.user.id]
+      );
+      const eligibleAppointments = user?.phone ? await query(
+        `SELECT a.id AS appointment_id, a.tenant_id, t.business_name, t.slug, a.service, a.appointment_date
+         FROM appointments a
+         JOIN tenants t ON t.id = a.tenant_id
+         WHERE regexp_replace(a.client_phone, '[^0-9]', '', 'g') = regexp_replace($1, '[^0-9]', '', 'g')
+           AND a.status = 'completed' AND t.status = 'active' AND t.reviews_enabled = true
+           AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.appointment_id = a.id)
+         ORDER BY a.appointment_date DESC`,
+        [user.phone]
+      ) : { rows: [] };
+      res.json({ reviews: reviews.rows, eligibleAppointments: eligibleAppointments.rows });
+    } catch (err: any) {
+      logger.error('Error al cargar reseñas del cliente', { error: err.message });
+      res.status(500).json({ error: 'Error al cargar reseñas' });
+    }
+  });
+
+  router.post('/client/reviews', authenticate(['client']), [
+    body('appointmentId').isInt({ min: 1 }).withMessage('Turno inválido'),
+    body('rating').isInt({ min: 1, max: 5 }).withMessage('Puntuación debe ser entre 1 y 5'),
+    body('comment').optional().trim().isLength({ max: 1000 }).escape(),
+  ], validate, async (req, res) => {
+    try {
+      const { appointmentId, rating, comment } = req.body;
+      const user = await queryOne('SELECT id, name, phone FROM users WHERE id = $1', [req.user.id]);
+      if (!user?.phone) return res.status(400).json({ error: 'Agregá un teléfono a tu perfil para validar el turno' });
+      const appointment = await queryOne(
+        `SELECT a.id, a.tenant_id FROM appointments a
+         JOIN tenants t ON t.id = a.tenant_id
+         WHERE a.id = $1
+           AND regexp_replace(a.client_phone, '[^0-9]', '', 'g') = regexp_replace($2, '[^0-9]', '', 'g')
+           AND a.status = 'completed' AND t.status = 'active' AND t.reviews_enabled = true`,
+        [appointmentId, user.phone]
+      );
+      if (!appointment) return res.status(404).json({ error: 'No se encontró un turno completado y habilitado para reseñar' });
+      const result = await query(
+        `INSERT INTO reviews (tenant_id, client_name, rating, comment, approved, client_user_id, appointment_id)
+         VALUES ($1, $2, $3, $4, false, $5, $6)
+         RETURNING id, rating, comment, approved, created_at`,
+        [appointment.tenant_id, user.name || 'Cliente', rating, comment || '', user.id, appointment.id]
+      );
+      res.status(201).json({ review: result.rows[0] });
+    } catch (err: any) {
+      if (err.code === '23505') return res.status(409).json({ error: 'Este turno ya tiene una reseña' });
+      logger.error('Error al crear reseña del cliente', { error: err.message });
+      res.status(500).json({ error: 'Error al enviar reseña' });
+    }
+  });
+
   router.put('/client/me', authenticate(['client']), [
     body('name').optional().trim().isLength({ max: 100 }).escape(),
     body('phone').optional().trim().isLength({ min: 6, max: 20 }).escape(),

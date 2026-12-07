@@ -7,6 +7,7 @@ import { useAuth } from '../../../contexts/AuthContext';
 import { api } from '../../../api/client';
 import PhoneInput from '../../../components/PhoneInput';
 import LocationPickerModal from './modals/LocationPickerModal';
+import ReviewsManagement from './ReviewsManagement';
 
 export default function SettingsPanel() {
   const { t, i18n } = useTranslation();
@@ -274,6 +275,21 @@ export default function SettingsPanel() {
                 </label>
                 <small>{t('staffDashboard.captchaHint')}</small>
               </div>
+            </details>
+          </div>
+
+          {/* Reviews */}
+          <div className="section-divider">
+            <details>
+              <summary className="section-header">⭐ {t('staffDashboard.reviewsTitle', 'Reseñas')}</summary>
+              <div className="dash-form-group">
+                <label className="flex-center flex-gap-8 cursor-pointer">
+                  <input type="checkbox" checked={settings.reviews_enabled !== false} onChange={e => setSettings(p => ({ ...p, reviews_enabled: e.target.checked }))} className="w-18 h-18" />
+                  {t('staffDashboard.reviewsEnabledLabel', 'Aceptar y mostrar reseñas en la página pública')}
+                </label>
+                <small>{t('staffDashboard.reviewsHint', 'Las reseñas quedan pendientes hasta que las apruebes.')}</small>
+              </div>
+              <ReviewsManagement />
             </details>
           </div>
 
