@@ -12,9 +12,10 @@ export default function StaffRegister() {
   const queryPlan = new URLSearchParams(location.search).get('plan') || 'free';
   const initialPlan = ['free', 'basico', 'estandar', 'premium'].includes(queryPlan) ? queryPlan : 'free';
   
-  const [form, setForm] = useState({ businessName: '', email: '', password: '', phone: '', address: '', category: 'peluqueria', plan: initialPlan });
+  const [form, setForm] = useState({ businessName: '', email: '', password: '', phone: '', address: '', category: 'peluqueria', plan: initialPlan, promoCode: '' });
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [trialDaysGranted, setTrialDaysGranted] = useState(15);
   const navigate = useNavigate();
 
 
@@ -30,7 +31,8 @@ export default function StaffRegister() {
     e.preventDefault();
     setError('');
     try {
-      await api.post('/api/staff/register', form);
+      const result = await api.post<{ trialDays?: number }>('/api/staff/register', form);
+      setTrialDaysGranted(result.trialDays || 15);
       setSuccess(true);
       setTimeout(() => navigate('/staff/login'), 2000);
     } catch (err: unknown) {
@@ -44,6 +46,7 @@ export default function StaffRegister() {
         <div className="auth-card glass-panel">
           <h2 className="text-gradient">{t('staffRegister.successTitle')}</h2>
           <p className="auth-subtitle">{t('staffRegister.successSubtitle')}</p>
+          <p className="auth-subtitle">{t('staffRegister.successTrialDuration', { days: trialDaysGranted })}</p>
         </div>
       </div>
     );
@@ -93,6 +96,12 @@ export default function StaffRegister() {
           <div className="form-group">
             <label>{t('staffRegister.addressLabel')}</label>
             <input name="address" value={form.address} onChange={handleChange} className="glass-input" placeholder={t('staffRegister.addressPlaceholder')} />
+          </div>
+
+          <div className="form-group">
+            <label>{t('staffRegister.promoCodeLabel')}</label>
+            <input name="promoCode" value={form.promoCode} onChange={handleChange} className="glass-input" placeholder={t('staffRegister.promoCodePlaceholder')} autoCapitalize="characters" />
+            <small>{t('staffRegister.trialDurationNote')}</small>
           </div>
 
           <div className="form-group" style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 20, marginBottom: 20 }}>

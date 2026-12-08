@@ -10,6 +10,8 @@ import logger from '../services/logger';
 import { AppError } from '../services/errors';
 import { getOrCreateSubscriptionInvoice, getPaidInvoiceCount, getEffectivePlanPrice } from '../services/billing';
 import { normalizePlan, STRIPE_CURRENCY } from '../services/payment-config';
+import createEmailTransporter from '../services/email';
+import { getStaffSmtpCredentials, getStaffSmtpSettings, saveStaffSmtpSettings } from '../services/staff-smtp';
 import { sendClientConfirmation, notifyStaff, sendStaffCredentials } from '../services/notifications';
 import { getZonedDateString, getZonedDayBounds, isValidTimeZone } from '../utils/timezone';
 import { validate,
@@ -332,7 +334,7 @@ export default function(createMercadoPagoPreference, MP_CURRENCY, MP_LOCALE, MP_
                 landing_background_color, landing_hero_height, landing_hero_width,
                 landing_primary_text_color, landing_secondary_text_color,
                 landing_primary_font, landing_secondary_font,
-                captcha_enabled
+                captcha_enabled, reviews_enabled
           FROM tenants WHERE id = $1`,
         [req.user.tenant_id]
       );
@@ -650,7 +652,7 @@ export default function(createMercadoPagoPreference, MP_CURRENCY, MP_LOCALE, MP_
       opening_hours, lat, lng,
       landing_background_color, landing_hero_height, landing_hero_width,
       landing_primary_text_color, landing_secondary_text_color,
-      landing_primary_font, landing_secondary_font, reminder_hours, captcha_enabled,
+      landing_primary_font, landing_secondary_font, reminder_hours, captcha_enabled, reviews_enabled,
     } = body;
 
     const sql = `UPDATE tenants SET
@@ -686,8 +688,9 @@ export default function(createMercadoPagoPreference, MP_CURRENCY, MP_LOCALE, MP_
              reminder_hours=COALESCE($30::INTEGER,reminder_hours),
              timezone=COALESCE($31,timezone),
              captcha_enabled=COALESCE($32::BOOLEAN,captcha_enabled),
+             reviews_enabled=COALESCE($33::BOOLEAN,reviews_enabled),
              updated_at=NOW()
-            WHERE id=$33 RETURNING *`;
+            WHERE id=$34 RETURNING *`;
 
     const params = [
       business_name, business_address, business_phone,
@@ -713,6 +716,7 @@ export default function(createMercadoPagoPreference, MP_CURRENCY, MP_LOCALE, MP_
       reminder_hours !== undefined ? parseInt(reminder_hours, 10) : null,
       timezone,
       captcha_enabled !== undefined ? captcha_enabled : null,
+      reviews_enabled !== undefined ? reviews_enabled : null,
       tenantId,
     ];
 
@@ -733,6 +737,7 @@ export default function(createMercadoPagoPreference, MP_CURRENCY, MP_LOCALE, MP_
     body('landing_secondary_text_color').optional().matches(/^#[0-9a-fA-F]{6}$/).withMessage('Color inválido'),
     body('timezone').optional().trim().isLength({ min: 1, max: 100 }).custom(isValidTimeZone).withMessage('Zona horaria inválida'),
     body('captcha_enabled').optional().isBoolean().withMessage('captcha_enabled debe ser booleano'),
+    body('reviews_enabled').optional().isBoolean().withMessage('reviews_enabled debe ser booleano'),
   ];
 
   router.put('/tenant/settings', authenticateStaff, checkTenantActive, checkTrialExpiration, settingsValidation, validate, async (req, res) => {
@@ -763,6 +768,71 @@ export default function(createMercadoPagoPreference, MP_CURRENCY, MP_LOCALE, MP_
     } catch (err: any) {
       logger.error('Error updating tenant:', err);
       res.status(500).json({ error: 'Error al actualizar configuración' });
+    }
+  });
+
+  const staffSmtpSettingsValidation = [
+    body('smtp_email').optional({ values: 'falsy' }).trim().isEmail().normalizeEmail(),
+    body('smtp_password').optional({ values: 'falsy' }).isString().isLength({ min: 8, max: 200 }),
+    body('clear').optional().isBoolean(),
+  ];
+
+  router.get('/tenant/me/smtp', authenticateStaff, checkTenantActive, async (req, res) => {
+    try {
+      const user = req.user as any;
+      if (!user?.id || !user?.tenant_id) return res.status(401).json({ error: 'Sesión de profesional requerida' });
+      const settings = await getStaffSmtpSettings(Number(user.id), Number(user.tenant_id));
+      if (!settings) return res.status(404).json({ error: 'Profesional no encontrado' });
+      res.json({ settings });
+    } catch (err: any) {
+      logger.error('Error al cargar el correo del profesional', { error: err.message });
+      res.status(500).json({ error: 'No se pudo cargar la configuración de correo' });
+    }
+  });
+
+  router.put('/tenant/me/smtp', authenticateStaff, checkTenantActive, staffSmtpSettingsValidation, validate, async (req, res) => {
+    try {
+      const user = req.user as any;
+      if (!user?.id || !user?.tenant_id) return res.status(401).json({ error: 'Sesión de profesional requerida' });
+      const settings = await saveStaffSmtpSettings(
+        Number(user.id),
+        Number(user.tenant_id),
+        req.body.smtp_email,
+        req.body.smtp_password,
+        req.body.clear === true
+      );
+      if (!settings) return res.status(404).json({ error: 'Profesional no encontrado' });
+      res.json({ settings, message: req.body.clear ? 'Cuenta de correo desconectada' : 'Cuenta de correo guardada' });
+    } catch (err: any) {
+      if (err.message?.includes('Ingresá')) return res.status(400).json({ error: err.message });
+      logger.error('Error al guardar el correo del profesional', { error: err.message });
+      res.status(500).json({ error: 'No se pudo guardar la configuración de correo' });
+    }
+  });
+
+  router.post('/tenant/me/smtp/test', authenticateStaff, checkTenantActive, async (req, res) => {
+    try {
+      const user = req.user as any;
+      if (!user?.id || !user?.tenant_id) return res.status(401).json({ error: 'Sesión de profesional requerida' });
+      const [credentials, staff] = await Promise.all([
+        getStaffSmtpCredentials(Number(user.id), Number(user.tenant_id)),
+        queryOne('SELECT name, email FROM staff WHERE id = $1 AND tenant_id = $2 AND active = true', [user.id, user.tenant_id]),
+      ]);
+      if (!staff) return res.status(404).json({ error: 'Profesional no encontrado' });
+      if (!credentials) return res.status(400).json({ error: 'Guardá primero tu correo y contraseña de aplicación' });
+
+      const transporter = createEmailTransporter(credentials.smtpEmail, credentials.smtpPassword);
+      await transporter.sendMail({
+        from: `"${staff.name || 'Velsoie'}" <${credentials.smtpEmail}>`,
+        to: staff.email,
+        subject: 'Correo profesional conectado a Velsoie',
+        text: 'La configuración de correo personal está lista para enviar avisos de tus turnos.',
+        html: '<p>Tu cuenta de correo está conectada y lista para enviar avisos de tus turnos desde Velsoie.</p>',
+      });
+      res.json({ success: true, message: `Enviamos un correo de prueba a ${staff.email}` });
+    } catch (err: any) {
+      logger.error('Error al probar el correo del profesional', { error: err.message });
+      res.status(400).json({ error: 'No se pudo enviar el correo de prueba. Revisá tu cuenta y contraseña de aplicación.' });
     }
   });
 
@@ -1129,23 +1199,27 @@ export default function(createMercadoPagoPreference, MP_CURRENCY, MP_LOCALE, MP_
 
   router.get('/tenant/reviews', authenticateStaff, checkTenantActive, async (req, res) => {
     try {
+      const tenant = await queryOne('SELECT reviews_enabled FROM tenants WHERE id = $1', [req.user.tenant_id]);
       const result = await query(
-        'SELECT id, client_name, rating, comment, approved, created_at FROM reviews WHERE tenant_id = $1 ORDER BY created_at DESC',
+        'SELECT id, client_name, rating, comment, reply, approved, created_at FROM reviews WHERE tenant_id = $1 ORDER BY created_at DESC',
         [req.user.tenant_id]
       );
-      res.json({ reviews: result.rows });
+      res.json({ reviews: result.rows, enabled: tenant?.reviews_enabled !== false });
     } catch (err: any) {
       logger.error(err);
       res.status(500).json({ error: 'Error al cargar reseñas' });
     }
   });
 
-  router.put('/tenant/reviews/:id', authenticateStaff, checkTenantActive, async (req, res) => {
+  router.put('/tenant/reviews/:id', authenticateStaff, checkTenantActive, [
+    body('approved').optional().isBoolean(),
+    body('reply').optional().isString().trim().isLength({ max: 1000 }),
+  ], validate, async (req, res) => {
     try {
-      const { approved } = req.body;
+      const { approved, reply } = req.body;
       const result = await query(
-        `UPDATE reviews SET approved = COALESCE($1, approved) WHERE id = $2 AND tenant_id = $3 RETURNING id, client_name, rating, comment, approved, created_at`,
-        [approved !== undefined ? approved : null, req.params.id, req.user.tenant_id]
+        `UPDATE reviews SET approved = COALESCE($1, approved), reply = COALESCE($2, reply) WHERE id = $3 AND tenant_id = $4 RETURNING id, client_name, rating, comment, reply, approved, created_at`,
+        [approved !== undefined ? approved : null, reply !== undefined ? reply.trim() : null, req.params.id, req.user.tenant_id]
       );
       if (result.rows.length === 0) return res.status(404).json({ error: 'Reseña no encontrada' });
       res.json({ review: result.rows[0] });

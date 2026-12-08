@@ -23,6 +23,7 @@ export interface NotificationData {
   text?: string;
   body?: string;
   tenantId?: number;
+  smtpStaffId?: number;
   smtpEmail?: string;
   smtpPass?: string;
   priority?: 'high' | 'normal' | 'low';

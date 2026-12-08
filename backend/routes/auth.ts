@@ -126,10 +126,17 @@ export default function(loginLimiter, passwordResetLimiter) {
     body('email').isEmail().withMessage('Email inválido').normalizeEmail(),
     body('password').isLength({ min: 6 }).withMessage('Contraseña debe tener al menos 6 caracteres'),
     body('category').optional().isIn(['peluqueria', 'cejas', 'uñas', 'maquillaje', 'facial', 'depilacion', 'masajes']).withMessage('Categoría inválida'),
-    body('plan').optional().isIn(['free', 'basico', 'estandar', 'premium']).withMessage('Plan inválido')
+    body('plan').optional().isIn(['free', 'basico', 'estandar', 'premium']).withMessage('Plan inválido'),
+    body('promoCode').optional().trim().isLength({ max: 40 }).withMessage('Cupón inválido').escape()
   ], validate, async (req, res) => {
     try {
       const { businessName, email, password, phone, address, category, plan } = req.body;
+      const submittedPromoCode = String(req.body.promoCode || '').trim().toUpperCase();
+      const configuredPromoCode = String(process.env.TRIAL_PROMO_CODE || '').trim().toUpperCase();
+      if (submittedPromoCode && (!configuredPromoCode || submittedPromoCode !== configuredPromoCode)) {
+        return res.status(400).json({ error: 'El cupón no es válido o ya no está disponible' });
+      }
+      const trialDays = submittedPromoCode ? 30 : 15;
       const tenantPlan = plan && ['basico', 'estandar', 'premium'].includes(plan) ? plan : 'free';
       if (!businessName || !email || !password) return res.status(400).json({ error: 'Faltan datos obligatorios' });
       if (password.length < 6) return res.status(400).json({ error: 'Contraseña muy corta' });
@@ -146,9 +153,9 @@ export default function(loginLimiter, passwordResetLimiter) {
       const hashedPassword = await bcrypt.hash(password, config.BCRYPT_ROUNDS);
 
       const tenantResult = await query(
-        `INSERT INTO tenants (slug, business_name, business_address, business_phone, notification_email, smtp_email, landing_enabled, status, opening_hours, plan, category, trial_start_date, trial_end_date)
-         VALUES ($1, $2, $3, $4, $5, $6, true, 'active', $7, $8, $9, NOW(), NOW() + INTERVAL '15 days') RETURNING id`,
-         [slug, businessName, address || '', phone || '', email, email, JSON.stringify({ startHour: 9, endHour: 19, workDays: [1, 2, 3, 4, 5] }), tenantPlan, category || 'peluqueria']
+        `INSERT INTO tenants (slug, business_name, business_address, business_phone, notification_email, smtp_email, landing_enabled, status, opening_hours, plan, category, trial_start_date, trial_end_date, trial_promo_code)
+         VALUES ($1, $2, $3, $4, $5, $6, true, 'active', $7, $8, $9, NOW(), NOW() + ($10 * INTERVAL '1 day'), $11) RETURNING id`,
+         [slug, businessName, address || '', phone || '', email, email, JSON.stringify({ startHour: 9, endHour: 19, workDays: [1, 2, 3, 4, 5] }), tenantPlan, category || 'peluqueria', trialDays, submittedPromoCode || null]
       );
 
       const newTenantId = tenantResult.rows[0].id;
@@ -201,7 +208,7 @@ export default function(loginLimiter, passwordResetLimiter) {
           [newTenantId, service.name, service.duration, service.price]
         );
       }
-      res.status(201).json({ message: 'Registro exitoso', slug });
+      res.status(201).json({ message: 'Registro exitoso', slug, trialDays });
     } catch (err: any) {
       logger.error('Error en registro', { error: err.message });
       res.status(500).json({ error: 'Error al registrar' });

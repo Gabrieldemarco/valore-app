@@ -1,0 +1,2 @@
+ALTER TABLE staff ADD COLUMN IF NOT EXISTS smtp_email TEXT;
+ALTER TABLE staff ADD COLUMN IF NOT EXISTS smtp_password_encrypted TEXT;

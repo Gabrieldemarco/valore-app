@@ -495,6 +495,7 @@ async function sendAppointmentReminders() {
                         subject: `🔔 Recordatorio: Turno mañana en ${apt.business_name}`,
                         html,
                         tenantId: apt.tenant_id,
+                        smtpStaffId: apt.staff_id || undefined,
                         smtpEmail: smtpUser,
                         smtpPass,
                         priority: 'normal',

@@ -47,10 +47,9 @@ export default function PricingSection() {
           t("publicIndex.pricingFeatureStaff3"),
           t("publicIndex.pricingFeatureServices30"),
           t("publicIndex.pricingFeatureUnlimitedBookings"),
-          t("publicIndex.pricingFeatureRemindersFull"),
-          t("publicIndex.pricingFeatureClientHistory"),
-          t("publicIndex.pricingFeatureFinancialReports"),
-          t("publicIndex.pricingFeaturePrioritySupport"),
+          t("publicIndex.pricingFeatureCalendarSync"),
+          t("publicIndex.pricingFeatureBasicAnalytics"),
+          t("publicIndex.pricingFeatureCustomLanding"),
         ],
       };
     }
@@ -63,10 +62,9 @@ export default function PricingSection() {
           t("publicIndex.pricingFeatureStaffUnlimited"),
           t("publicIndex.pricingFeatureServicesUnlimited"),
           t("publicIndex.pricingFeatureUnlimitedBookings"),
-          t("publicIndex.pricingFeatureRemindersOmnichannel"),
           t("publicIndex.pricingFeatureAdvancedAnalytics"),
-          t("publicIndex.pricingFeatureCustomLanding"),
-          t("publicIndex.pricingFeatureVipSupport"),
+          t("publicIndex.pricingFeatureWaitlist"),
+          t("publicIndex.pricingFeatureCustomDomain"),
         ],
       };
     }
@@ -78,8 +76,7 @@ export default function PricingSection() {
         t("publicIndex.pricingFeatureStaff1"),
         t("publicIndex.pricingFeatureServices10"),
         t("publicIndex.pricingFeatureUnlimitedBookings"),
-        t("publicIndex.pricingFeatureRemindersBasic"),
-        t("publicIndex.pricingFeatureClientHistory"),
+        t("publicIndex.pricingFeatureBookingPage"),
       ],
     };
   };

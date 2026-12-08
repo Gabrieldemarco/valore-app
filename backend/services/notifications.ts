@@ -46,7 +46,7 @@ async function sendClientConfirmation(appointment, tenant, { isNewClient = false
   const smtpUser = tenant.smtp_password ? (tenant.smtp_email || process.env.SMTP_USER) : process.env.SMTP_USER;
   const smtpPass = tenant.smtp_password || process.env.SMTP_PASS;
 
-  if (!smtpUser || !smtpPass) {
+  if ((!smtpUser || !smtpPass) && !appointment.staff_id) {
     return { success: true, simulated: true };
   }
 
@@ -58,6 +58,7 @@ async function sendClientConfirmation(appointment, tenant, { isNewClient = false
     tenantId: tenant.id,
     smtpEmail: smtpUser,
     smtpPass,
+    smtpStaffId: appointment.staff_id || undefined,
     priority: 'normal',
     data: { business_name: tenant.business_name },
   });
@@ -120,6 +121,7 @@ async function notifyStaff(appointment, tenant) {
       tenantId: tenant.id,
       smtpEmail: smtpUser,
       smtpPass,
+      smtpStaffId: recipient === appointment.staff_email ? appointment.staff_id || undefined : undefined,
       priority: 'normal',
       data: { business_name: 'Sistema Turnos' },
     });

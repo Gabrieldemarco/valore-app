@@ -7,6 +7,8 @@ import { useAuth } from '../../../contexts/AuthContext';
 import { api } from '../../../api/client';
 import PhoneInput from '../../../components/PhoneInput';
 import LocationPickerModal from './modals/LocationPickerModal';
+import ReviewsManagement from './ReviewsManagement';
+import StaffEmailSettings from './StaffEmailSettings';
 
 export default function SettingsPanel() {
   const { t, i18n } = useTranslation();
@@ -179,7 +181,9 @@ export default function SettingsPanel() {
             <small>{t('staffDashboard.contactWhatsAppHint', 'Número que verán los clientes y para alertas')}</small>
           </div>
 
-          {/* Email / SMTP - Remitente propio para clientes */}
+          <StaffEmailSettings />
+
+          {/* Email / SMTP - Remitente del negocio */}
           <div className="section-divider full-width">
             <div className="dash-form-section" style={{ background: 'rgba(255, 255, 255, 0.03)', borderColor: 'var(--glass-border)', padding: '24px' }}>
               <div className="flex-between items-center mb-16 flex-wrap flex-gap-12" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
@@ -540,6 +544,21 @@ export default function SettingsPanel() {
                 </label>
                 <small>{t('staffDashboard.captchaHint')}</small>
               </div>
+            </details>
+          </div>
+
+          {/* Reviews */}
+          <div className="section-divider">
+            <details>
+              <summary className="section-header">⭐ {t('staffDashboard.reviewsTitle', 'Reseñas')}</summary>
+              <div className="dash-form-group">
+                <label className="flex-center flex-gap-8 cursor-pointer">
+                  <input type="checkbox" checked={settings.reviews_enabled !== false} onChange={e => setSettings(p => ({ ...p, reviews_enabled: e.target.checked }))} className="w-18 h-18" />
+                  {t('staffDashboard.reviewsEnabledLabel', 'Aceptar y mostrar reseñas en la página pública')}
+                </label>
+                <small>{t('staffDashboard.reviewsHint', 'Las reseñas quedan pendientes hasta que las apruebes.')}</small>
+              </div>
+              <ReviewsManagement />
             </details>
           </div>
 

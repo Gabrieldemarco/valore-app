@@ -1,17 +1,26 @@
 import { Worker, Job } from 'bullmq';
 import { connection, NotificationData } from '../services/notificationQueue';
-import { createEmailTransporterWithGoogle } from '../services/email';
+import createEmailTransporter, { createEmailTransporterWithGoogle } from '../services/email';
+import { getStaffSmtpCredentials } from '../services/staff-smtp';
 import { sendWhatsApp } from '../services/twilio';
 import { sendPushToTenant, sendPushNotification } from '../services/web-push';
 import logger from '../services/logger';
 
 async function processEmail(data: NotificationData) {
-  const { to, subject, html, text, tenantId, smtpEmail, smtpPass, data: extra } = data;
+  const { to, subject, html, text, tenantId, smtpStaffId, smtpEmail, smtpPass, data: extra } = data;
 
-  const fromEmail = smtpEmail || process.env.SMTP_USER;
+  let fromEmail = smtpEmail || process.env.SMTP_USER;
   const pass = smtpPass || process.env.SMTP_PASS;
 
-  const transporter = await createEmailTransporterWithGoogle(fromEmail, pass, tenantId);
+  let transporter: import('nodemailer').Transporter | null = null;
+  if (smtpStaffId && tenantId) {
+    const staffCredentials = await getStaffSmtpCredentials(smtpStaffId, tenantId);
+    if (staffCredentials) {
+      fromEmail = staffCredentials.smtpEmail;
+      transporter = createEmailTransporter(staffCredentials.smtpEmail, staffCredentials.smtpPassword);
+    }
+  }
+  if (!transporter) transporter = await createEmailTransporterWithGoogle(fromEmail, pass, tenantId);
   if (!transporter) {
     logger.info('📧 [SIMULADO] Email a:', to);
     logger.info('⚠️ Configurar SMTP_USER y SMTP_PASS en .env para enviar emails reales');
