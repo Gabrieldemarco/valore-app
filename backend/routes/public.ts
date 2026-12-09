@@ -41,7 +41,7 @@ export default function(generateAvailableSlots, appointmentLimiter, publicLimite
       return null;
     }
     const { clientName, clientPhone, clientEmail, clientTimezone, serviceId, serviceIds, staffId, appointmentDate, notes, recurring, couponCode } = req.body;
-    if (!clientName || !clientPhone || !clientEmail || !clientTimezone || (!serviceId && !serviceIds) || !appointmentDate) {
+    if (!clientName || !clientPhone || !clientTimezone || (!serviceId && !serviceIds) || !appointmentDate) {
       res.status(400).json({ error: 'Datos obligatorios faltantes' });
       return null;
     }
@@ -299,7 +299,7 @@ export default function(generateAvailableSlots, appointmentLimiter, publicLimite
   router.post('/:slug/appointments', appointmentLimiter, identifyTenant, requireActivePublicTenant, [
     body('clientName').trim().isLength({ min: 2, max: 100 }).matches(/^\S+\s+\S+/).withMessage('Ingresá nombre y apellido').escape(),
     body('clientPhone').trim().customSanitizer(value => value.replace(/[\s().-]/g, '')).matches(/^\+[1-9]\d{7,14}$/).withMessage('El teléfono debe incluir el código de país'),
-    body('clientEmail').isEmail().withMessage('Email requerido e inválido').normalizeEmail(),
+    body('clientEmail').optional({ values: 'falsy' }).isEmail().withMessage('Email inválido').normalizeEmail(),
     body('clientTimezone').trim().isLength({ min: 1, max: 100 }).custom(value => {
       try {
         new Intl.DateTimeFormat('en-US', { timeZone: value });
@@ -434,7 +434,7 @@ export default function(generateAvailableSlots, appointmentLimiter, publicLimite
           const insertResult = await client.query(
             `INSERT INTO appointments (tenant_id, client_name, client_phone, client_email, client_timezone, service, service_duration, service_price, appointment_date, notes, staff_id, client_token, status, deposit_amount, recurring_group, recurring_rule, coupon_code, discount_amount)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING *`,
-            [req.tenant.id, clientName.trim(), clientPhone, clientEmail.trim(), clientTimezone, service.name, service.duration, service.price, ad.date, notes?.trim() || null, validStaffId, ad.token, isFirst ? appointmentStatus : 'confirmed', isFirst ? service.deposit_amount || null : null, recurringGroup, isFirst && recurring ? JSON.stringify(recurring) : null, isFirst ? validCouponCode : null, isFirst ? discountAmount : 0]
+            [req.tenant.id, clientName.trim(), clientPhone, clientEmail?.trim() || null, clientTimezone, service.name, service.duration, service.price, ad.date, notes?.trim() || null, validStaffId, ad.token, isFirst ? appointmentStatus : 'confirmed', isFirst ? service.deposit_amount || null : null, recurringGroup, isFirst && recurring ? JSON.stringify(recurring) : null, isFirst ? validCouponCode : null, isFirst ? discountAmount : 0]
           );
           const appt = insertResult.rows[0];
           if (validStaffId) {

@@ -17,7 +17,9 @@ import { getTemplate } from '../utils/templates';
  * @returns {Promise<{success: boolean, messageId?: string, skipped?: string, simulated?: boolean, error?: string}>}
  */
 async function sendClientConfirmation(appointment, tenant, { isNewClient = false, awaitingDeposit = false } = {}) {
-  if (!appointment.client_email) return { success: true, skipped: 'No email provided' };
+  const hasEmail = Boolean(appointment.client_email);
+  const canSendWhatsApp = Boolean(appointment.client_phone && !awaitingDeposit);
+  if (!hasEmail && !canSendWhatsApp) return { success: true, skipped: 'No notification destination provided' };
 
   const date = new Date(appointment.appointment_date);
   const locale = getLocale();
@@ -46,20 +48,22 @@ async function sendClientConfirmation(appointment, tenant, { isNewClient = false
   const smtpUser = tenant.smtp_password ? tenant.smtp_email : undefined;
   const smtpPass = tenant.smtp_password || undefined;
 
-  await enqueueNotification({
-    type: 'email',
-    to: appointment.client_email,
-    subject: tmpl.emailSubject(data),
-    html,
-    tenantId: tenant.id,
-    smtpEmail: smtpUser,
-    smtpPass,
-    smtpStaffId: appointment.staff_id || undefined,
-    priority: 'normal',
-    data: { business_name: tenant.business_name },
-  });
+  if (hasEmail) {
+    await enqueueNotification({
+      type: 'email',
+      to: appointment.client_email,
+      subject: tmpl.emailSubject(data),
+      html,
+      tenantId: tenant.id,
+      smtpEmail: smtpUser,
+      smtpPass,
+      smtpStaffId: appointment.staff_id || undefined,
+      priority: 'normal',
+      data: { business_name: tenant.business_name },
+    });
+  }
 
-  if (appointment.client_phone && !awaitingDeposit) {
+  if (canSendWhatsApp) {
     const clientBody = tmpl.whatsappBody(data);
     await enqueueNotification({
       type: 'whatsapp',

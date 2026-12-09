@@ -35,7 +35,8 @@ export default function useLandingBooking(params: UseLandingBookingParams) {
     try {
        const body: Record<string, unknown> = {
          clientName, clientPhone,
-         clientEmail: clientEmail || undefined,
+         clientEmail: clientEmail.trim() || undefined,
+         clientTimezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
          serviceId: selectedService,
          appointmentDate: apptDate,
          notes: clientNotes || undefined,
