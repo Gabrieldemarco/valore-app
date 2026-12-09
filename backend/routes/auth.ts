@@ -9,7 +9,7 @@ import { query, queryOne } from '../database';
 import { validate } from '../middleware';
 const config = require('../config');
 import logger from '../services/logger';
-import createEmailTransporter from '../services/email';
+import { createPlatformEmailSender } from '../services/email';
 
 /**
  * @param {import('express').RequestHandler} loginLimiter
@@ -48,9 +48,9 @@ export default function(loginLimiter, passwordResetLimiter) {
         try {
           const baseUrl = config.FRONTEND_URL;
           const verifyLink = `${baseUrl}/verify-email?token=${verificationToken}`;
-          const transporter = createEmailTransporter();
+          const { transporter, from } = await createPlatformEmailSender();
           await transporter.sendMail({
-            from: `"Velsoie" <${process.env.SMTP_USER}>`,
+            from,
             to: email,
             subject: 'Verificá tu email',
             html: `
@@ -238,10 +238,10 @@ export default function(loginLimiter, passwordResetLimiter) {
       const baseUrl = config.FRONTEND_URL;
       const resetLink = `${baseUrl}/staff/reset-password?token=${resetToken}`;
 
-      const transporter = createEmailTransporter();
+      const { transporter, from } = await createPlatformEmailSender();
 
       await transporter.sendMail({
-        from: `"Velsoie" <${process.env.SMTP_USER}>`,
+        from,
         to: staff.email,
         subject: 'Recuperá tu contraseña',
         html: `
@@ -286,9 +286,9 @@ export default function(loginLimiter, passwordResetLimiter) {
       );
 
       try {
-        const transporter = createEmailTransporter();
+        const { transporter, from } = await createPlatformEmailSender();
         await transporter.sendMail({
-          from: `"Velsoie" <${process.env.SMTP_USER}>`,
+          from,
           to: staff.email,
           subject: 'Contraseña restablecida',
           html: `<p>Hola ${staff.name}, tu contraseña ha sido cambiada exitosamente.</p><p>Si no fuiste tú, contactanos inmediatamente.</p>`,
@@ -355,10 +355,10 @@ export default function(loginLimiter, passwordResetLimiter) {
       const baseUrl = config.FRONTEND_URL;
       const resetLink = `${baseUrl}/client/reset-password?token=${resetToken}`;
 
-      const transporter = createEmailTransporter();
+      const { transporter, from } = await createPlatformEmailSender();
 
       await transporter.sendMail({
-        from: `"Velsoie" <${process.env.SMTP_USER}>`,
+        from,
         to: user.email,
         subject: 'Recuperá tu contraseña',
         html: `
@@ -403,9 +403,9 @@ export default function(loginLimiter, passwordResetLimiter) {
       );
 
       try {
-        const transporter = createEmailTransporter();
+        const { transporter, from } = await createPlatformEmailSender();
         await transporter.sendMail({
-          from: `"Velsoie" <${process.env.SMTP_USER}>`,
+          from,
           to: user.email,
           subject: 'Contraseña restablecida',
           html: `<p>Hola ${user.username}, tu contraseña ha sido cambiada exitosamente.</p><p>Si no fuiste tú, contactanos inmediatamente.</p>`,

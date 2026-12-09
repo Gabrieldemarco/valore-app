@@ -9,6 +9,7 @@ import TenantList from './TenantList';
 import TenantModal from './TenantModal';
 import TwilioConfigPanel from './TwilioConfig';
 import PlanPricesPanel from './PlanPricesPanel';
+import PlatformEmailPanel from './PlatformEmailPanel';
 import '../../styles/admin.css';
 
 function DashboardInner() {
@@ -83,6 +84,7 @@ function DashboardInner() {
           setPlanPrices={setPlanPrices}
           showToast={showToast}
         />
+        <PlatformEmailPanel showToast={showToast} />
       </div>
 
       <TenantModal

@@ -71,8 +71,8 @@ async function notifySubscriptionActivated(query: any, tenantId: number, plan: s
           <p style="color:#6b7280;font-size:13px">Si necesitás ayuda, respondé este correo o contactá al soporte.</p>
         </div>`,
       tenantId,
-      smtpEmail: tenant.smtp_email || process.env.SMTP_USER,
-      smtpPass: tenant.smtp_password || process.env.SMTP_PASS,
+      smtpEmail: tenant.smtp_password ? tenant.smtp_email : undefined,
+      smtpPass: tenant.smtp_password || undefined,
       priority: 'high',
       data: { business_name: tenant.business_name },
     });

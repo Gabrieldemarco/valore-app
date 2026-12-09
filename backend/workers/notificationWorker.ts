@@ -1,6 +1,6 @@
 import { Worker, Job } from 'bullmq';
 import { connection, NotificationData } from '../services/notificationQueue';
-import createEmailTransporter, { createEmailTransporterWithGoogle } from '../services/email';
+import createEmailTransporter, { createEmailTransporterWithGoogle, createPlatformEmailSender } from '../services/email';
 import { getStaffSmtpCredentials } from '../services/staff-smtp';
 import { sendWhatsApp } from '../services/twilio';
 import { sendPushToTenant, sendPushNotification } from '../services/web-push';
@@ -9,8 +9,8 @@ import logger from '../services/logger';
 async function processEmail(data: NotificationData) {
   const { to, subject, html, text, tenantId, smtpStaffId, smtpEmail, smtpPass, data: extra } = data;
 
-  let fromEmail = smtpEmail || process.env.SMTP_USER;
-  const pass = smtpPass || process.env.SMTP_PASS;
+  let fromEmail = smtpEmail;
+  let senderFrom: string | undefined;
 
   let transporter: import('nodemailer').Transporter | null = null;
   if (smtpStaffId && tenantId) {
@@ -20,7 +20,17 @@ async function processEmail(data: NotificationData) {
       transporter = createEmailTransporter(staffCredentials.smtpEmail, staffCredentials.smtpPassword);
     }
   }
-  if (!transporter) transporter = await createEmailTransporterWithGoogle(fromEmail, pass, tenantId);
+  if (!transporter) transporter = await createEmailTransporterWithGoogle(smtpEmail, smtpPass, tenantId, false);
+  if (!transporter && !smtpEmail && !smtpPass) {
+    try {
+      const platformSender = await createPlatformEmailSender();
+      transporter = platformSender.transporter;
+      fromEmail = platformSender.email;
+      senderFrom = extra?.business_name
+        ? `"${String(extra.business_name).replace(/[\r\n"\\]/g, '')}" <${platformSender.email}>`
+        : platformSender.from;
+    } catch { /* Se registra como simulado si tampoco hay SMTP de plataforma. */ }
+  }
   if (!transporter) {
     logger.info('📧 [SIMULADO] Email a:', to);
     logger.info('⚠️ Configurar SMTP_USER y SMTP_PASS en .env para enviar emails reales');
@@ -28,7 +38,7 @@ async function processEmail(data: NotificationData) {
   }
 
   await transporter.sendMail({
-    from: extra?.business_name ? `"${String(extra.business_name)}" <${fromEmail}>` : fromEmail,
+    from: senderFrom || (extra?.business_name ? `"${String(extra.business_name)}" <${fromEmail}>` : fromEmail),
     to,
     subject,
     html,

@@ -459,8 +459,8 @@ async function sendAppointmentReminders() {
                 const timeStr = date.toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' });
                 const dateStr = date.toLocaleDateString(getLocale(), { weekday: 'long', day: 'numeric', month: 'long' });
 
-                const smtpUser = apt.smtp_email || process.env.SMTP_USER;
-                const smtpPass = apt.smtp_password || process.env.SMTP_PASS;
+                const smtpUser = apt.smtp_password ? apt.smtp_email : undefined;
+                const smtpPass = apt.smtp_password || undefined;
 
                 // WhatsApp
                 if (apt.client_phone) {

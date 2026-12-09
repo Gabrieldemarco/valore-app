@@ -4,6 +4,7 @@ import nodemailer from 'nodemailer';
 import { getSmtpAccessToken } from './google-smtp';
 import config from '../config';
 import logger from './logger';
+import { getPlatformSmtpSettings, type PlatformSmtpSettings } from './platform-email-settings';
 require('dotenv').config();
 
 function createEmailTransporter(smtpEmail?: string, smtpPassword?: string): import('nodemailer').Transporter {
@@ -32,6 +33,26 @@ function createEmailTransporter(smtpEmail?: string, smtpPassword?: string): impo
   });
 }
 
+export function createConfiguredEmailTransporter(settings: Pick<PlatformSmtpSettings, 'provider' | 'host' | 'port' | 'secure' | 'email' | 'password'>): import('nodemailer').Transporter {
+  if (settings.provider === 'gmail') {
+    return nodemailer.createTransport({ service: 'gmail', auth: { user: settings.email, pass: settings.password } });
+  }
+  return nodemailer.createTransport({
+    host: settings.host, port: settings.port, secure: settings.secure,
+    auth: { user: settings.email, pass: settings.password },
+  });
+}
+
+export async function createPlatformEmailSender() {
+  const settings = await getPlatformSmtpSettings();
+  if (!settings.email || !settings.password) throw new Error('El correo general no está configurado en /admin');
+  return {
+    transporter: createConfiguredEmailTransporter(settings),
+    from: `"${settings.fromName.replace(/[\r\n"\\]/g, '')}" <${settings.email}>`,
+    email: settings.email,
+  };
+}
+
 /**
  * Creates an email transporter, preferring Google XOAUTH2 if the tenant has
  * connected their Google account for SMTP. Falls back to traditional SMTP
@@ -55,7 +76,7 @@ async function createEmailTransporterWithGoogle(
       const tokenResult = await getSmtpAccessToken(tenantId);
       if (tokenResult) {
         const { accessToken, email, refreshToken } = tokenResult;
-        const user = email || smtpEmail || process.env.SMTP_USER;
+        const user = email || smtpEmail || (allowFallback ? process.env.SMTP_USER : undefined);
         logger.info('Usando Gmail XOAUTH2 para envío de emails', { tenantId });
         return nodemailer.createTransport({
           service: 'gmail',
@@ -75,12 +96,11 @@ async function createEmailTransporterWithGoogle(
   }
 
   // Fall back to traditional SMTP
+  if (smtpEmail && smtpPassword) return createEmailTransporter(smtpEmail, smtpPassword);
   if (!allowFallback) return null;
-
-  const user = smtpEmail || process.env.SMTP_USER;
-  const pass = smtpPassword || process.env.SMTP_PASS;
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
   if (!user || !pass) return null;
-
   return createEmailTransporter(smtpEmail, smtpPassword);
 }
 

@@ -9,6 +9,8 @@ const config = require('../config');
 import { body } from 'express-validator';
 import { activateTenantFromPaidInvoice } from '../services/billing';
 import { reloadPlanPrices } from '../services/payment-config';
+import { clearPlatformSmtpSettings, getPlatformSmtpSettings, publicPlatformSmtpSettings, savePlatformSmtpSettings } from '../services/platform-email-settings';
+import { createConfiguredEmailTransporter } from '../services/email';
 
 /**
  * @param {import('express').RequestHandler} loginLimiter
@@ -505,6 +507,7 @@ export default function(loginLimiter, _createMercadoPagoPreference, _MP_CURRENCY
       const rows = await query('SELECT key, value FROM app_config');
       const config: Record<string, any> = {};
       for (const row of rows.rows) {
+        if (row.key === 'platform_smtp') continue;
         if (row.key === 'twilio') {
           config.twilio = row.value;
         } else {
@@ -522,6 +525,7 @@ export default function(loginLimiter, _createMercadoPagoPreference, _MP_CURRENCY
     try {
       const { key, value } = req.body;
       if (!key) return res.status(400).json({ error: 'key es requerido' });
+      if (key === 'platform_smtp') return res.status(400).json({ error: 'Usá el formulario de correo general' });
       await query(
         `INSERT INTO app_config (key, value, updated_at) VALUES ($1, $2::jsonb, CURRENT_TIMESTAMP)
          ON CONFLICT (key) DO UPDATE SET value = $2::jsonb, updated_at = CURRENT_TIMESTAMP`,
@@ -532,6 +536,55 @@ export default function(loginLimiter, _createMercadoPagoPreference, _MP_CURRENCY
     } catch (err: any) {
       logger.error(err);
       res.status(500).json({ error: 'Error al guardar configuración' });
+    }
+  });
+
+  router.get('/super-admin/email-settings', authenticateSuperAdmin, async (_req, res) => {
+    try {
+      res.json({ settings: publicPlatformSmtpSettings(await getPlatformSmtpSettings()) });
+    } catch (err: any) {
+      logger.error('Error al cargar configuración de correo general', { error: err.message });
+      res.status(500).json({ error: 'No se pudo cargar la configuración del correo' });
+    }
+  });
+
+  router.put('/super-admin/email-settings', authenticateSuperAdmin, async (req, res) => {
+    try {
+      const { provider, email, fromName, host, port, secure, password } = req.body || {};
+      if (!['hostinger', 'gmail', 'custom'].includes(provider)) return res.status(400).json({ error: 'Proveedor SMTP inválido' });
+      const settings = await savePlatformSmtpSettings({ provider, email, fromName, host, port: Number(port), secure: Boolean(secure), password });
+      res.json({ settings: publicPlatformSmtpSettings(settings), message: 'Correo general guardado' });
+    } catch (err: any) {
+      res.status(400).json({ error: err.message || 'No se pudo guardar la configuración' });
+    }
+  });
+
+  router.delete('/super-admin/email-settings', authenticateSuperAdmin, async (_req, res) => {
+    try {
+      await clearPlatformSmtpSettings();
+      res.json({ message: 'Se restauró la configuración del servidor' });
+    } catch (err: any) {
+      logger.error('Error al restaurar configuración SMTP', { error: err.message });
+      res.status(500).json({ error: 'No se pudo restaurar la configuración' });
+    }
+  });
+
+  router.post('/super-admin/email-settings/test', authenticateSuperAdmin, async (req, res) => {
+    try {
+      const settings = await getPlatformSmtpSettings();
+      if (!settings.email || !settings.password) return res.status(400).json({ error: 'Primero configurá el correo general' });
+      const transporter = createConfiguredEmailTransporter(settings);
+      await transporter.verify();
+      await transporter.sendMail({
+        from: `"${settings.fromName.replace(/[\r\n"\\]/g, '')}" <${settings.email}>`,
+        to: req.user.email,
+        subject: 'Prueba de correo de Velsoie',
+        text: 'La configuración de correo general de Velsoie funciona correctamente.',
+      });
+      res.json({ message: `Prueba enviada a ${req.user.email}` });
+    } catch (err: any) {
+      logger.error('Falló la prueba SMTP de plataforma', { error: err.message });
+      res.status(400).json({ error: 'No se pudo enviar el correo de prueba. Revisá el servidor, puerto, seguridad y contraseña SMTP.' });
     }
   });
 

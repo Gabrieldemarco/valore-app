@@ -43,12 +43,8 @@ async function sendClientConfirmation(appointment, tenant, { isNewClient = false
   };
 
   const html = tmpl.emailHtml(data);
-  const smtpUser = tenant.smtp_password ? (tenant.smtp_email || process.env.SMTP_USER) : process.env.SMTP_USER;
-  const smtpPass = tenant.smtp_password || process.env.SMTP_PASS;
-
-  if ((!smtpUser || !smtpPass) && !appointment.staff_id) {
-    return { success: true, simulated: true };
-  }
+  const smtpUser = tenant.smtp_password ? tenant.smtp_email : undefined;
+  const smtpPass = tenant.smtp_password || undefined;
 
   await enqueueNotification({
     type: 'email',
@@ -105,12 +101,8 @@ async function notifyStaff(appointment, tenant) {
 
   const html = tmpl.emailHtml(data);
   const subject = tmpl.emailSubject(data);
-  const smtpUser = tenant.smtp_password ? (tenant.smtp_email || process.env.SMTP_USER) : process.env.SMTP_USER;
-  const smtpPass = tenant.smtp_password || process.env.SMTP_PASS;
-
-  if (!smtpUser || !smtpPass) {
-    return { success: true, simulated: true };
-  }
+  const smtpUser = tenant.smtp_password ? tenant.smtp_email : undefined;
+  const smtpPass = tenant.smtp_password || undefined;
 
   for (const recipient of recipients) {
     await enqueueNotification({
@@ -167,8 +159,8 @@ async function sendStaffCredentials(staff: { name: string; email: string }, temp
   };
 
   const html = tmpl.emailHtml(data);
-  const smtpUser = tenant.smtp_password ? (tenant.smtp_email || process.env.SMTP_USER) : process.env.SMTP_USER;
-  const smtpPass = tenant.smtp_password || process.env.SMTP_PASS;
+  const smtpUser = tenant.smtp_password ? tenant.smtp_email : undefined;
+  const smtpPass = tenant.smtp_password || undefined;
 
   await enqueueNotification({
     type: 'email',
