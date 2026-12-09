@@ -27,12 +27,13 @@ export function getWhatsappStatus() {
   };
 }
 
-function toChatId(phone: string) {
+export function toChatId(phone: string) {
   if (!phone) return '';
-  let s = phone.replace(/[\s\-()+]+/g, '');
+  let s = phone.replace(/[\s\-()]+/g, '');
   if (s.startsWith('whatsapp:')) s = s.slice(9);
-  if (s.startsWith('+')) s = s.slice(1);
-  if (s.startsWith('00')) s = s.slice(2);
+  if (s.startsWith('+')) return s.slice(1).replace(/\D/g, '') + '@c.us';
+  if (s.startsWith('00')) return s.slice(2).replace(/\D/g, '') + '@c.us';
+  s = s.replace(/\D/g, '');
   if (s.startsWith('598')) return s + '@c.us';
   if (s.startsWith('0')) return '598' + s.slice(1) + '@c.us';
   return '598' + s + '@c.us';

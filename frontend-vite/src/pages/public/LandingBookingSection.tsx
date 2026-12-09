@@ -10,6 +10,8 @@ import type { ServiceImage, ServiceItem, StaffMember, SlotItem } from './booking
 interface LandingBookingSectionProps {
   staff: StaffMember[];
   services: ServiceItem[];
+  businessPhone: string | null;
+  tenantTimezone?: string | null;
   slots: SlotItem[];
   onOpenServiceLightbox?: (images: ServiceImage[], idx: number) => void;
   slotsTimeout: boolean;
@@ -72,7 +74,7 @@ interface LandingBookingSectionProps {
 }
 
 export default function LandingBookingSection({
-  staff, services, slots, slotsTimeout, onOpenServiceLightbox,
+  staff, services, businessPhone, tenantTimezone, slots, slotsTimeout, onOpenServiceLightbox,
   step, selectedStaff, selectedServices, selectedDate, selectedSlot,
   clientName, clientPhone, clientEmail, clientNotes,
   couponCode, couponDiscount,
@@ -236,6 +238,8 @@ export default function LandingBookingSection({
             <BookingClientForm
               clientName={clientName} onSetClientName={onSetClientName}
               clientPhone={clientPhone} onSetClientPhone={onSetClientPhone}
+              businessPhone={businessPhone}
+              tenantTimezone={tenantTimezone}
               clientEmail={clientEmail} onSetClientEmail={onSetClientEmail}
               clientNotes={clientNotes} onSetClientNotes={onSetClientNotes}
               couponCode={couponCode} onSetCouponCode={onSetCouponCode}

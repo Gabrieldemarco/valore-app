@@ -383,7 +383,7 @@
     "nameLabel": "Nombre completo",
     "namePlaceholder": "Nombre y apellido",
     "phoneLabel": "Teléfono",
-    "phonePlaceholder": "+598 99 123 456",
+    "phonePlaceholder": "99 123 456",
     "emailLabel": "Correo electrónico",
     "emailPlaceholder": "mail@ejemplo.com",
     "localTimeZone": "Hora local: {{timeZone}}",

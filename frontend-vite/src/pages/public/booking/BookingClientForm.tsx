@@ -36,6 +36,8 @@ interface BookingClientFormProps {
   onSetRecurringFrequency: (val: string) => void;
   recurringCount: number;
   onSetRecurringCount: (val: number) => void;
+  businessPhone?: string | null;
+  tenantTimezone?: string | null;
   onSetStep: (step: number) => void;
   onSubmit: () => void;
   services: ServiceItem[];
@@ -67,6 +69,8 @@ const BookingClientForm: React.FC<BookingClientFormProps> = ({
   recurringFrequency,
   onSetRecurringFrequency,
   recurringCount,
+  businessPhone,
+  tenantTimezone,
   onSetRecurringCount,
    onSetStep,
    onSubmit,
@@ -128,6 +132,8 @@ const BookingClientForm: React.FC<BookingClientFormProps> = ({
           onSetClientName={onSetClientName}
           clientPhone={clientPhone}
           onSetClientPhone={onSetClientPhone}
+          businessPhone={businessPhone}
+          tenantTimezone={tenantTimezone}
           clientEmail={clientEmail}
           onSetClientEmail={onSetClientEmail}
           clientNotes={clientNotes}

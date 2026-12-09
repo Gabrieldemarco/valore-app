@@ -29,7 +29,8 @@
   width: 100%;
   height: 2px;
   background: var(--booking-bg-light);
-  z-index: 0;
+  z-index: 1;
+  pointer-events: none;
 }
 
 .step:last-child::after {
@@ -37,6 +38,7 @@
 }
 
 .step-number {
+  position: relative;
   width: 32px;
   height: 32px;
   border-radius: 50%;
@@ -47,7 +49,7 @@
   justify-content: center;
   font-size: 0.85rem;
   font-weight: 600;
-  z-index: 1;
+  z-index: 2;
   transition: all 0.2s;
 }
 
@@ -582,6 +584,28 @@
 
 .phone-input {
   font-size: 0.9rem;
+}
+
+.phone-field {
+  display: flex;
+  gap: 0.65rem;
+}
+
+.phone-field .phone-input {
+  min-width: 0;
+  flex: 1;
+}
+
+.phone-field .PhoneInputCountry {
+  margin-right: 0;
+  padding: 0 0.7rem;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: var(--booking-bg-lightest);
+}
+
+.phone-field .PhoneInputCountrySelectArrow {
+  margin-left: 0.45rem;
 }
 
 .coupon-row {

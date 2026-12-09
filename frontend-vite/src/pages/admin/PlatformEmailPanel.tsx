@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api/client';
 
@@ -14,13 +14,27 @@ export default function PlatformEmailPanel({ showToast }: { showToast: (msg: str
   const [settings, setSettings] = useState<Settings>(emptySettings);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const tr = (key: string) => t(`adminDashboard.email.${key}`);
+  const tr = useCallback((key: string) => t(`adminDashboard.email.${key}`), [t]);
 
+  const fetchSettings = useCallback(
+    () => api.getFresh<{ settings: Settings }>('/api/super-admin/email-settings', 'superAdmin'),
+    [],
+  );
   const load = async () => {
-    const result = await api.getFresh<{ settings: Settings }>('/api/super-admin/email-settings', 'superAdmin');
+    const result = await fetchSettings();
     setSettings(result.settings);
   };
-  useEffect(() => { load().catch(() => showToast(tr('loadError'), 'error')); }, []);
+  useEffect(() => {
+    let active = true;
+    fetchSettings()
+      .then(result => {
+        if (active) setSettings(result.settings);
+      })
+      .catch(() => {
+        if (active) showToast(tr('loadError'), 'error');
+      });
+    return () => { active = false; };
+  }, [fetchSettings, showToast, tr]);
 
   const updateProvider = (provider: Provider) => setSettings(prev => ({
     ...prev, provider,

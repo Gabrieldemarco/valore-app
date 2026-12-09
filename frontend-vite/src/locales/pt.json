@@ -382,7 +382,7 @@
     "nameLabel": "Nome completo",
     "namePlaceholder": "Nome e sobrenome",
     "phoneLabel": "Telefone",
-    "phonePlaceholder": "+55 11 91234 5678",
+    "phonePlaceholder": "11 91234 5678",
     "emailLabel": "E-mail",
     "emailPlaceholder": "mail@exemplo.com",
     "localTimeZone": "Horário local: {{timeZone}}",

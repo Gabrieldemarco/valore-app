@@ -9,31 +9,32 @@ export default function WelcomePopup({ forceShow = false }: { forceShow?: boolea
   const { t, i18n } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
-  const [visible, setVisible] = useState(false);
+  const [dismissed, setDismissed] = useState(() => localStorage.getItem(STORAGE_KEY) === 'true');
+  const [closed, setClosed] = useState(false);
+  const [timerElapsed, setTimerElapsed] = useState(false);
+  const showFromUrl = new URLSearchParams(location.search).get('welcome') === 'true';
+  const visible = !closed && (forceShow || showFromUrl || (!dismissed && timerElapsed));
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    const showFromUrl = params.get('welcome') === 'true';
     const lngParam = params.get('lng');
 
     if (lngParam && ['es', 'en', 'pt'].includes(lngParam)) {
       i18n.changeLanguage(lngParam);
     }
 
-    const dismissed = localStorage.getItem(STORAGE_KEY);
-
     if (forceShow || showFromUrl) {
-      setVisible(true);
       window.history.replaceState({}, document.title, window.location.pathname);
     } else if (!dismissed) {
-      const timer = setTimeout(() => setVisible(true), 800);
+      const timer = setTimeout(() => setTimerElapsed(true), 800);
       return () => clearTimeout(timer);
     }
-  }, [location.search, forceShow]);
+  }, [location.search, forceShow, showFromUrl, dismissed, i18n]);
 
   const dismiss = () => {
     localStorage.setItem(STORAGE_KEY, 'true');
-    setVisible(false);
+    setDismissed(true);
+    setClosed(true);
   };
 
   const handleCta = () => {

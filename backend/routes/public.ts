@@ -664,6 +664,7 @@ export default function(generateAvailableSlots, appointmentLimiter, publicLimite
           brand_logo_url: req.tenant.brand_logo_url,
           business_phone: req.tenant.business_phone,
           business_address: req.tenant.business_address,
+          timezone: req.tenant.timezone,
           opening_hours: req.tenant.opening_hours,
           trial_end_date: req.tenant.trial_end_date,
           landing_layout: req.tenant.landing_layout,

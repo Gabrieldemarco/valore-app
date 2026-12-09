@@ -173,6 +173,8 @@ export default function LandingSectionRenderer({
               <LandingBookingSection
                 staff={staff}
                 services={services}
+                businessPhone={tenant.business_phone}
+                tenantTimezone={tenant.timezone}
                 onOpenServiceLightbox={onOpenServiceLightbox}
                 slots={slots}
                 slotsTimeout={slotsTimeout}

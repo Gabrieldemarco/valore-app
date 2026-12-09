@@ -16,20 +16,24 @@ export default function StaffEmailSettings() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
-  const loadSettings = async () => {
-    setLoading(true);
-    try {
-      const result = await api.get<{ settings: StaffEmailSettingsValue }>('/api/tenant/me/smtp');
-      setEmail(result.settings.smtp_email || '');
-      setPasswordSet(result.settings.smtp_password_set);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo cargar la configuración de correo.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => { void loadSettings(); }, []);
+  useEffect(() => {
+    let active = true;
+    api.get<{ settings: StaffEmailSettingsValue }>('/api/tenant/me/smtp')
+      .then(result => {
+        if (!active) return;
+        setEmail(result.settings.smtp_email || '');
+        setPasswordSet(result.settings.smtp_password_set);
+      })
+      .catch(err => {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'No se pudo cargar la configuración de correo.');
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
 
   const saveSettings = async () => {
     setSaving(true);

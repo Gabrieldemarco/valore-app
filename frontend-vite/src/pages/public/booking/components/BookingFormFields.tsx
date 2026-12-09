@@ -1,4 +1,85 @@
+import { useEffect } from "react";
+import PhoneInput, {
+  getCountryCallingCode,
+  parsePhoneNumber,
+  type Country,
+} from "react-phone-number-input";
+import phoneFlags from "react-phone-number-input/flags";
+import englishPhoneLabels from "react-phone-number-input/locale/en";
+import spanishPhoneLabels from "react-phone-number-input/locale/es";
+import portuguesePhoneLabels from "react-phone-number-input/locale/pt";
+import "react-phone-number-input/style.css";
 import { useTranslation } from "react-i18next";
+
+const timezoneCountries: Array<{ matches: RegExp; country: Country }> = [
+  { matches: /^America\/Montevideo$/, country: "UY" },
+  { matches: /^America\/Argentina\//, country: "AR" },
+  { matches: /^America\/(Araguaina|Bahia|Belem|Boa_Vista|Campo_Grande|Cuiaba|Eirunepe|Fortaleza|Maceio|Manaus|Noronha|Porto_Velho|Recife|Rio_Branco|Santarem|Sao_Paulo)$/, country: "BR" },
+  { matches: /^(America\/Santiago|Pacific\/Easter)$/, country: "CL" },
+  { matches: /^America\/Asuncion$/, country: "PY" },
+  { matches: /^America\/La_Paz$/, country: "BO" },
+  { matches: /^America\/Bogota$/, country: "CO" },
+  { matches: /^America\/Guayaquil$/, country: "EC" },
+  { matches: /^America\/Lima$/, country: "PE" },
+  { matches: /^America\/Caracas$/, country: "VE" },
+  { matches: /^America\/(Cancun|Chihuahua|Ciudad_Juarez|Matamoros|Mazatlan|Merida|Mexico_City|Monterrey|Ojinaga|Tijuana)$/, country: "MX" },
+  { matches: /^America\/Costa_Rica$/, country: "CR" },
+  { matches: /^America\/Panama$/, country: "PA" },
+  { matches: /^America\/Guatemala$/, country: "GT" },
+  { matches: /^America\/Tegucigalpa$/, country: "HN" },
+  { matches: /^America\/El_Salvador$/, country: "SV" },
+  { matches: /^America\/Managua$/, country: "NI" },
+  { matches: /^America\/Havana$/, country: "CU" },
+  { matches: /^America\/Santo_Domingo$/, country: "DO" },
+  { matches: /^America\/(Adak|Anchorage|Boise|Chicago|Denver|Detroit|Indiana\/.*|Juneau|Kentucky\/.*|Los_Angeles|Menominee|Metlakatla|New_York|Nome|North_Dakota\/.*|Phoenix|Sitka|Yakutat)$/, country: "US" },
+  { matches: /^America\/(Atikokan|Blanc-Sablon|Cambridge_Bay|Creston|Dawson|Dawson_Creek|Edmonton|Fort_Nelson|Glace_Bay|Goose_Bay|Halifax|Iqaluit|Moncton|Montreal|Nipigon|Pangnirtung|Rainy_River|Rankin_Inlet|Regina|Resolute|St_Johns|Thunder_Bay|Toronto|Vancouver|Whitehorse|Winnipeg|Yellowknife)$/, country: "CA" },
+  { matches: /^Europe\/(Madrid|Ceuta|Canary)$/, country: "ES" },
+  { matches: /^Europe\/(Lisbon|Madeira)$/, country: "PT" },
+  { matches: /^Europe\/London$/, country: "GB" },
+  { matches: /^Europe\/Paris$/, country: "FR" },
+  { matches: /^Europe\/Berlin$/, country: "DE" },
+  { matches: /^Europe\/Rome$/, country: "IT" },
+];
+
+function getCountryFromPhone(phone?: string | null): Country | undefined {
+  if (!phone?.trim().startsWith("+")) return undefined;
+  try {
+    return parsePhoneNumber(phone)?.country;
+  } catch {
+    return undefined;
+  }
+}
+
+function normalizeStoredPhone(phone: string, country: Country): string | undefined {
+  const trimmed = phone.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith("+")) return trimmed.replace(/[^\d+]/g, "");
+  const digits = trimmed.replace(/\D/g, "");
+  const parsePossiblePhone = (value: string, defaultCountry?: Country) => {
+    try {
+      const parsed = parsePhoneNumber(value, defaultCountry);
+      return parsed?.isPossible() ? parsed.number : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  if (trimmed.startsWith("00")) {
+    return parsePossiblePhone(`+${digits.slice(2)}`);
+  }
+  return parsePossiblePhone(trimmed, country)
+    || (digits.startsWith(getCountryCallingCode(country))
+      ? parsePossiblePhone(`+${digits}`)
+      : undefined);
+}
+
+function getEstablishmentCountry(
+  businessPhone?: string | null,
+  timezone?: string | null,
+): Country {
+  return getCountryFromPhone(businessPhone)
+    || timezoneCountries.find(({ matches }) => matches.test(timezone || ""))?.country
+    || "UY";
+}
 
 interface CouponDiscount {
   valid: boolean;
@@ -12,6 +93,8 @@ interface BookingFormFieldsProps {
   onSetClientName: (val: string) => void;
   clientPhone: string;
   onSetClientPhone: (val: string) => void;
+  businessPhone?: string | null;
+  tenantTimezone?: string | null;
   clientEmail: string;
   onSetClientEmail: (val: string) => void;
   clientNotes: string;
@@ -36,6 +119,8 @@ const BookingFormFields = ({
   onSetClientName,
   clientPhone,
   onSetClientPhone,
+  businessPhone,
+  tenantTimezone,
   clientEmail,
   onSetClientEmail,
   clientNotes,
@@ -54,7 +139,21 @@ const BookingFormFields = ({
   recurringCount,
   onSetRecurringCount,
 }: BookingFormFieldsProps) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const defaultCountry = getCountryFromPhone(clientPhone)
+    || getEstablishmentCountry(businessPhone, tenantTimezone);
+  const normalizedClientPhone = normalizeStoredPhone(clientPhone, defaultCountry);
+  const phoneLabels = i18n.resolvedLanguage?.startsWith("pt")
+    ? portuguesePhoneLabels
+    : i18n.resolvedLanguage?.startsWith("en")
+      ? englishPhoneLabels
+      : spanishPhoneLabels;
+
+  useEffect(() => {
+    if (normalizedClientPhone && normalizedClientPhone !== clientPhone) {
+      onSetClientPhone(normalizedClientPhone);
+    }
+  }, [clientPhone, normalizedClientPhone, onSetClientPhone]);
 
   return (
     <>
@@ -77,13 +176,22 @@ const BookingFormFields = ({
         <label htmlFor="clientPhone">
           {t('booking.phoneLabel')} *
         </label>
-        <input
-          type="tel"
-          value={clientPhone}
-          onChange={(e) => onSetClientPhone(e.target.value)}
-          required
-          className="form-input phone-input"
-          placeholder={t('booking.phonePlaceholder')}
+        <PhoneInput
+          className="phone-field"
+          defaultCountry={defaultCountry}
+          international
+          countryCallingCodeEditable={false}
+          flags={phoneFlags}
+          labels={phoneLabels}
+          value={normalizedClientPhone || clientPhone || undefined}
+          onChange={(value) => onSetClientPhone(value || "")}
+          numberInputProps={{
+            id: "clientPhone",
+            required: true,
+            autoComplete: "tel",
+            placeholder: t('booking.phonePlaceholder'),
+            className: "form-input phone-input",
+          }}
         />
       </div>
 

@@ -17,18 +17,37 @@ export default function ReviewsManagement() {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const fetchReviews = useCallback(async () => {
+    const data = await api.getFresh<{ reviews: Review[] }>('/api/tenant/reviews');
+    return data.reviews || [];
+  }, []);
+
   const loadReviews = useCallback(async () => {
     try {
-      const data = await api.getFresh<{ reviews: Review[] }>('/api/tenant/reviews');
-      setReviews(data.reviews || []);
+      setReviews(await fetchReviews());
     } catch (error) {
       addToast(error instanceof Error ? error.message : 'No se pudieron cargar las reseñas', 'error');
     } finally {
       setLoading(false);
     }
-  }, [addToast]);
+  }, [addToast, fetchReviews]);
 
-  useEffect(() => { void loadReviews(); }, [loadReviews]);
+  useEffect(() => {
+    let active = true;
+    fetchReviews()
+      .then(data => {
+        if (active) setReviews(data);
+      })
+      .catch(error => {
+        if (active) {
+          addToast(error instanceof Error ? error.message : 'No se pudieron cargar las reseñas', 'error');
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [addToast, fetchReviews]);
 
   const updateReview = async (review: Review, update: { approved?: boolean; reply?: string }) => {
     try {
