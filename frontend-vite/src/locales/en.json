@@ -1412,6 +1412,7 @@
       "source_unconfigured": "No platform email account is configured",
       "provider": "Provider",
       "custom": "Other SMTP server",
+      "titanNote": "Titan uses smtp.titan.email, port 465 with SSL. Some EU accounts use smtp0101.titan.email; change the server if needed.",
       "email": "Email account",
       "fromName": "Sender name",
       "password": "Password or app password",

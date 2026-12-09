@@ -1412,6 +1412,7 @@
       "source_unconfigured": "No hay una cuenta de correo general configurada",
       "provider": "Proveedor",
       "custom": "Otro servidor SMTP",
+      "titanNote": "Titan usa smtp.titan.email, puerto 465 con SSL. Algunas cuentas de la UE usan smtp0101.titan.email; podés cambiar el servidor si corresponde.",
       "email": "Cuenta de correo",
       "fromName": "Nombre del remitente",
       "password": "Contraseña o clave de aplicación",

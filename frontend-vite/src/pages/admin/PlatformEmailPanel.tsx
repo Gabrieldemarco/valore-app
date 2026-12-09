@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api/client';
 
-type Provider = 'hostinger' | 'gmail' | 'custom';
+type Provider = 'hostinger' | 'titan' | 'gmail' | 'custom';
 interface Settings {
   provider: Provider; email: string; fromName: string; host: string; port: number;
   secure: boolean; passwordConfigured: boolean; source: 'database' | 'environment' | 'unconfigured';
@@ -25,6 +25,7 @@ export default function PlatformEmailPanel({ showToast }: { showToast: (msg: str
   const updateProvider = (provider: Provider) => setSettings(prev => ({
     ...prev, provider,
     ...(provider === 'hostinger' ? { host: 'smtp.hostinger.com', port: 465, secure: true } : {}),
+    ...(provider === 'titan' ? { host: 'smtp.titan.email', port: 465, secure: true } : {}),
     ...(provider === 'gmail' ? { host: 'smtp.gmail.com', port: 465, secure: true } : {}),
     ...(provider === 'custom' ? { host: '', port: 587, secure: false } : {}),
   }));
@@ -70,7 +71,7 @@ export default function PlatformEmailPanel({ showToast }: { showToast: (msg: str
       <p className="text-muted">{tr(`source_${settings.source}`)}</p>
       <div className="config-grid">
         <div className="form-group"><label>{tr('provider')}</label><select value={settings.provider} onChange={e => updateProvider(e.target.value as Provider)}>
-          <option value="hostinger">Hostinger</option><option value="gmail">Gmail</option><option value="custom">{tr('custom')}</option>
+          <option value="hostinger">Hostinger</option><option value="titan">Titan</option><option value="gmail">Gmail</option><option value="custom">{tr('custom')}</option>
         </select></div>
         <div className="form-group"><label>{tr('email')}</label><input type="email" autoComplete="username" value={settings.email} onChange={e => setSettings({ ...settings, email: e.target.value })} placeholder="notificaciones@velsoie.com" /></div>
         <div className="form-group"><label>{tr('fromName')}</label><input value={settings.fromName} onChange={e => setSettings({ ...settings, fromName: e.target.value })} /></div>
@@ -81,6 +82,7 @@ export default function PlatformEmailPanel({ showToast }: { showToast: (msg: str
           <div className="form-group"><label>{tr('secure')}</label><select value={String(settings.secure)} onChange={e => setSettings({ ...settings, secure: e.target.value === 'true' })}><option value="true">SSL ({tr('secureOn')})</option><option value="false">STARTTLS ({tr('secureOff')})</option></select></div>
         </>}
       </div>
+      {settings.provider === 'titan' && <p className="text-muted">{tr('titanNote')}</p>}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 18 }}>
         <button className="btn btn-primary" disabled={busy} onClick={save}>{tr('save')}</button>
         <button className="btn btn-secondary" disabled={busy || !settings.passwordConfigured} onClick={sendTest}>{tr('test')}</button>

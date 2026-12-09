@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { query, queryOne } from '../database';
 
-export type PlatformSmtpProvider = 'hostinger' | 'gmail' | 'custom';
+export type PlatformSmtpProvider = 'hostinger' | 'titan' | 'gmail' | 'custom';
 export interface PlatformSmtpSettings {
   provider: PlatformSmtpProvider;
   email: string;
@@ -71,7 +71,10 @@ export async function savePlatformSmtpSettings(input: {
   const password = input.password || (old?.email === input.email ? decrypt(old.encryptedPassword) : '');
   if (!password) throw new Error('Ingresá la contraseña SMTP para guardar esta cuenta');
   if (!input.email || !/^\S+@\S+\.\S+$/.test(input.email)) throw new Error('Ingresá un email válido');
-  const host = input.provider === 'gmail' ? 'smtp.gmail.com' : input.provider === 'hostinger' ? 'smtp.hostinger.com' : (input.host || '').trim();
+  const host = input.provider === 'gmail' ? 'smtp.gmail.com'
+    : input.provider === 'hostinger' ? 'smtp.hostinger.com'
+      : input.provider === 'titan' ? (input.host || 'smtp.titan.email').trim()
+        : (input.host || '').trim();
   if (!host) throw new Error('Ingresá el servidor SMTP');
   const secure = input.secure ?? (input.provider !== 'custom' || Number(input.port) === 465);
   const settings: StoredSettings = {

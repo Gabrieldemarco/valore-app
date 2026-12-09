@@ -551,7 +551,7 @@ export default function(loginLimiter, _createMercadoPagoPreference, _MP_CURRENCY
   router.put('/super-admin/email-settings', authenticateSuperAdmin, async (req, res) => {
     try {
       const { provider, email, fromName, host, port, secure, password } = req.body || {};
-      if (!['hostinger', 'gmail', 'custom'].includes(provider)) return res.status(400).json({ error: 'Proveedor SMTP inválido' });
+      if (!['hostinger', 'titan', 'gmail', 'custom'].includes(provider)) return res.status(400).json({ error: 'Proveedor SMTP inválido' });
       const settings = await savePlatformSmtpSettings({ provider, email, fromName, host, port: Number(port), secure: Boolean(secure), password });
       res.json({ settings: publicPlatformSmtpSettings(settings), message: 'Correo general guardado' });
     } catch (err: any) {
