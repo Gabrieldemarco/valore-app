@@ -30,6 +30,16 @@ export interface Invoice {
   paid_date: string | null;
 }
 
+export interface AdminInvoice {
+  id: number;
+  invoice_number: string;
+  amount: number | string;
+  status: 'pending' | 'paid';
+  issue_date: string;
+  business_name: string;
+  currency: string;
+}
+
 export interface Payment {
   id: number;
   invoice_id: number;
