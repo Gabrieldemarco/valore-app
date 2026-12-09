@@ -571,17 +571,18 @@ export default function(loginLimiter, _createMercadoPagoPreference, _MP_CURRENCY
 
   router.post('/super-admin/email-settings/test', authenticateSuperAdmin, async (req, res) => {
     try {
+      const testRecipient = 'pedroprepelec@gmail.com';
       const settings = await getPlatformSmtpSettings();
       if (!settings.email || !settings.password) return res.status(400).json({ error: 'Primero configurá el correo general' });
       const transporter = createConfiguredEmailTransporter(settings);
       await transporter.verify();
       await transporter.sendMail({
         from: `"${settings.fromName.replace(/[\r\n"\\]/g, '')}" <${settings.email}>`,
-        to: req.user.email,
+        to: testRecipient,
         subject: 'Prueba de correo de Velsoie',
         text: 'La configuración de correo general de Velsoie funciona correctamente.',
       });
-      res.json({ message: `Prueba enviada a ${req.user.email}` });
+      res.json({ message: `Prueba enviada a ${testRecipient}` });
     } catch (err: any) {
       logger.error('Falló la prueba SMTP de plataforma', { error: err.message });
       res.status(400).json({ error: 'No se pudo enviar el correo de prueba. Revisá el servidor, puerto, seguridad y contraseña SMTP.' });
