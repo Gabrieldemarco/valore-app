@@ -6,6 +6,14 @@ import { sendWhatsApp } from '../services/twilio';
 import { sendPushToTenant, sendPushNotification } from '../services/web-push';
 import logger from '../services/logger';
 
+function isSmtpAuthenticationOrQuotaError(err: any): boolean {
+  const responseCode = Number(err?.responseCode || err?.statusCode || 0);
+  const message = String(err?.message || err?.response || '');
+  return err?.code === 'EAUTH'
+    || responseCode === 535
+    || (responseCode === 550 && /limit|quota|daily user sending/i.test(message));
+}
+
 async function processEmail(data: NotificationData) {
   const { to, subject, html, text, tenantId, smtpStaffId, smtpEmail, smtpPass, data: extra } = data;
 
@@ -37,13 +45,36 @@ async function processEmail(data: NotificationData) {
     return { simulated: true };
   }
 
-  await transporter.sendMail({
+  const message = {
     from: senderFrom || (extra?.business_name ? `"${String(extra.business_name)}" <${fromEmail}>` : fromEmail),
     to,
     subject,
     html,
     text,
-  });
+  };
+
+  try {
+    await transporter.sendMail(message);
+  } catch (err: any) {
+    if (senderFrom || !isSmtpAuthenticationOrQuotaError(err)) throw err;
+
+    let platformSender;
+    try {
+      platformSender = await createPlatformEmailSender();
+    } catch {
+      throw err;
+    }
+
+    logger.warn('SMTP de negocio/profesional rechazó el envío; usando correo general de Velsoie', {
+      errorCode: err.code || err.responseCode || 'SMTP_ERROR',
+    });
+    const fallbackFrom = extra?.business_name
+      ? `"${String(extra.business_name).replace(/[\r\n"\\]/g, '')}" <${platformSender.email}>`
+      : platformSender.from;
+    await platformSender.transporter.sendMail({ ...message, from: fallbackFrom });
+    logger.info('Email enviado con el remitente general de Velsoie');
+    return { sent: true, to, usedPlatformFallback: true };
+  }
 
   logger.info('✅ Email enviado a:', to);
   return { sent: true, to };
