@@ -41,11 +41,12 @@ export default function(generateAvailableSlots, appointmentLimiter, publicLimite
       return null;
     }
     const { clientName, clientPhone, clientEmail, clientTimezone, serviceId, serviceIds, staffId, appointmentDate, notes, recurring, couponCode } = req.body;
-    if (!clientName || !clientPhone || !clientTimezone || (!serviceId && !serviceIds) || !appointmentDate) {
+    const resolvedClientTimezone = clientTimezone || tenant.timezone || 'UTC';
+    if (!clientName || !clientPhone || (!serviceId && !serviceIds) || !appointmentDate) {
       res.status(400).json({ error: 'Datos obligatorios faltantes' });
       return null;
     }
-    return { clientName, clientPhone, clientEmail, clientTimezone, serviceId, serviceIds, staffId, appointmentDate, notes, recurring, couponCode };
+    return { clientName, clientPhone, clientEmail, clientTimezone: resolvedClientTimezone, serviceId, serviceIds, staffId, appointmentDate, notes, recurring, couponCode };
   }
 
   async function resolveServiceAndStaff(serviceId, staffId, tenantId, res, appointmentDate?) {
@@ -300,7 +301,7 @@ export default function(generateAvailableSlots, appointmentLimiter, publicLimite
     body('clientName').trim().isLength({ min: 2, max: 100 }).matches(/^\S+\s+\S+/).withMessage('Ingresá nombre y apellido').escape(),
     body('clientPhone').trim().customSanitizer(value => value.replace(/[\s().-]/g, '')).matches(/^\+[1-9]\d{7,14}$/).withMessage('El teléfono debe incluir el código de país'),
     body('clientEmail').optional({ values: 'falsy' }).isEmail().withMessage('Email inválido').normalizeEmail(),
-    body('clientTimezone').trim().isLength({ min: 1, max: 100 }).custom(value => {
+    body('clientTimezone').optional({ values: 'falsy' }).trim().isLength({ min: 1, max: 100 }).custom(value => {
       try {
         new Intl.DateTimeFormat('en-US', { timeZone: value });
         return true;
