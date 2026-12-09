@@ -23,11 +23,6 @@ interface TenantsResponse {
   tenants?: Salon[];
 }
 
-function sanitizeTenantList(tenants?: Salon[]): Salon[] {
-  if (!Array.isArray(tenants)) return [];
-  return tenants.filter((tenant): tenant is Salon => !!tenant && !!tenant.slug && tenant.slug.trim().length > 0);
-}
-
 interface FeaturedService {
   id: number;
   name: string;
@@ -68,7 +63,7 @@ export default function PublicIndex() {
   useEffect(() => {
     api.get<TenantsResponse>('/api/tenants')
       .then(data => {
-        const salons = sanitizeTenantList(data.tenants);
+        const salons = data.tenants || [];
         setAllSalons(salons);
         setFiltered(salons);
         const profSet = new Set<string>();

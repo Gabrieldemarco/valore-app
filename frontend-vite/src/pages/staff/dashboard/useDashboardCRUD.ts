@@ -22,9 +22,7 @@ export function useDashboardCRUD() {
 
   const saveSettings = useCallback(async (settings: Record<string, unknown>, openingHours: Record<string, unknown>) => {
     try {
-      const payload = { ...settings, opening_hours: openingHours };
-      delete (payload as Record<string, unknown>).smtp_password_set;
-      await api.put('/api/tenant/settings', payload);
+      await api.put('/api/tenant/settings', { ...settings, opening_hours: openingHours });
       addToast(t('staffDashboard.toastStatusUpdated'), 'success');
       return true;
     } catch {

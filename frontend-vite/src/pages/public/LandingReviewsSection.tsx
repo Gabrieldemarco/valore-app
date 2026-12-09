@@ -7,7 +7,6 @@ interface ReviewItem {
   rating: number;
   comment: string;
   created_at: string;
-  reply?: string | null;
 }
 
 interface LandingReviewsSectionProps {
@@ -45,7 +44,6 @@ export default function LandingReviewsSection({ reviews }: LandingReviewsSection
               </div>
               <p className="review-comment">{r.comment}</p>
               <span className="review-author">- {r.client_name}</span>
-              {r.reply && <p className="review-reply"><strong>Respuesta del negocio: </strong>{r.reply}</p>}
             </div>
           ))}
         </div>

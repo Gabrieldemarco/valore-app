@@ -3131,12 +3131,10 @@
 }
 
 .footer-logo-image {
-  height: 82px;
+  height: 60px;
   width: auto;
-  max-width: 220px;
   object-fit: contain;
   display: block;
-  flex-shrink: 0;
 }
 
 .footer-tagline,
@@ -3359,8 +3357,7 @@
   }
 
   .footer-logo-image {
-    height: 58px;
-    max-width: 170px;
+    height: 46px;
   }
 
   .logo {

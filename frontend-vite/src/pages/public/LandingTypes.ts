@@ -24,7 +24,6 @@ export interface TenantData {
   landing_secondary_text_color: string | null;
   landing_primary_font: string | null;
   landing_secondary_font: string | null;
-  reviews_enabled?: boolean;
 }
 
 export interface LayoutBlock {
@@ -62,7 +61,6 @@ export interface ReviewItem {
   rating: number;
   comment: string;
   created_at: string;
-  reply?: string | null;
 }
 
 export interface TeamItem {

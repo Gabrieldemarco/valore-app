@@ -44,27 +44,6 @@ interface AgendaEvent {
   descripcion?: string;
 }
 
-interface ClientReview {
-  id: number;
-  rating: number;
-  comment: string;
-  reply?: string | null;
-  approved: boolean;
-  created_at: string;
-  business_name: string;
-  slug: string;
-  service?: string | null;
-  appointment_date?: string | null;
-}
-
-interface ReviewableAppointment {
-  appointment_id: number;
-  business_name: string;
-  slug: string;
-  service: string;
-  appointment_date: string;
-}
-
 interface Tenant {
   id: number;
   slug: string;
@@ -91,11 +70,6 @@ export default function ClientDashboard() {
   const [agendaForm, setAgendaForm] = useState({ titulo: '', fecha: '', descripcion: '' });
   const [showAgendaForm, setShowAgendaForm] = useState(false);
   const [editingAgenda, setEditingAgenda] = useState<AgendaEvent | null>(null);
-  const [clientReviews, setClientReviews] = useState<ClientReview[]>([]);
-  const [reviewableAppointments, setReviewableAppointments] = useState<ReviewableAppointment[]>([]);
-  const [reviewDrafts, setReviewDrafts] = useState<Record<number, { rating: number; comment: string }>>({});
-  const [reviewSubmitting, setReviewSubmitting] = useState<number | null>(null);
-  const [reviewMessage, setReviewMessage] = useState('');
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -112,11 +86,10 @@ export default function ClientDashboard() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [profileRes, apptsRes, agendaRes, reviewsRes] = await Promise.allSettled([
+      const [profileRes, apptsRes, agendaRes] = await Promise.allSettled([
         api.get<{ user: { name: string; phone: string; email: string } }>('/api/client/me', 'client'),
         api.get<{ appointments: Appointment[] }>('/api/tenant/client-appointments', 'client'),
         api.get<AgendaEvent[]>('/api/agenda', 'client'),
-        api.getFresh<{ reviews: ClientReview[]; eligibleAppointments: ReviewableAppointment[] }>('/api/client/reviews', 'client'),
       ]);
       if (profileRes.status === 'fulfilled') {
         setProfileName(profileRes.value.user?.name || '');
@@ -125,31 +98,8 @@ export default function ClientDashboard() {
       }
       if (apptsRes.status === 'fulfilled') setAppointments(apptsRes.value.appointments || []);
       if (agendaRes.status === 'fulfilled') setAgendaEvents(agendaRes.value || []);
-      if (reviewsRes.status === 'fulfilled') {
-        setClientReviews(reviewsRes.value.reviews || []);
-        setReviewableAppointments(reviewsRes.value.eligibleAppointments || []);
-      }
     } catch (err) { logger.error('Error loading client data:', err); }
     finally { setLoading(false); }
-  };
-
-  const submitClientReview = async (appointmentId: number) => {
-    const draft = reviewDrafts[appointmentId] || { rating: 5, comment: '' };
-    setReviewSubmitting(appointmentId);
-    setReviewMessage('');
-    try {
-      await api.post('/api/client/reviews', { appointmentId, rating: draft.rating, comment: draft.comment }, 'client');
-      clearApiCache();
-      const data = await api.getFresh<{ reviews: ClientReview[]; eligibleAppointments: ReviewableAppointment[] }>('/api/client/reviews', 'client');
-      setClientReviews(data.reviews || []);
-      setReviewableAppointments(data.eligibleAppointments || []);
-      setReviewDrafts(p => { const next = { ...p }; delete next[appointmentId]; return next; });
-      setReviewMessage('¡Gracias! Tu reseña quedó pendiente de aprobación por el negocio.');
-    } catch (err: unknown) {
-      setReviewMessage(err instanceof Error ? err.message : 'No se pudo enviar la reseña.');
-    } finally {
-      setReviewSubmitting(null);
-    }
   };
 
   const loadTenants = async () => {
@@ -321,59 +271,6 @@ export default function ClientDashboard() {
                 ))}
               </tbody>
             </table>
-          </div>
-        )}
-      </div>
-
-      <div className="glass-panel card-padded">
-        <h3 className="m-0 mb-8">{t('clientDashboard.reviewsTitle', 'Mis reseñas')}</h3>
-        <p className="text-muted mb-16">{t('clientDashboard.reviewsDescription', 'Tus reseñas y respuestas de los negocios donde te atendiste.')}</p>
-        {reviewMessage && <p role="status" className="text-primary mb-12">{reviewMessage}</p>}
-        {reviewableAppointments.length > 0 && (
-          <div className="mb-20">
-            <h4 className="mb-12">{t('clientDashboard.leaveReviewTitle', 'Dejá una reseña')}</h4>
-            <div className="flex flex-col gap-12">
-              {reviewableAppointments.map(appointment => {
-                const draft = reviewDrafts[appointment.appointment_id] || { rating: 5, comment: '' };
-                return (
-                  <form key={appointment.appointment_id} className="glass-panel p-16" onSubmit={e => { e.preventDefault(); void submitClientReview(appointment.appointment_id); }}>
-                    <strong>{appointment.business_name}</strong>
-                    <p className="text-muted my-8">{appointment.service} · {new Date(appointment.appointment_date).toLocaleDateString()}</p>
-                    <div className="dash-form-group">
-                      <label>{t('clientDashboard.reviewRating', 'Puntuación')}</label>
-                      <select className="glass-input" value={draft.rating} onChange={e => setReviewDrafts(p => ({ ...p, [appointment.appointment_id]: { ...draft, rating: Number(e.target.value) } }))}>
-                        {[5, 4, 3, 2, 1].map(rating => <option key={rating} value={rating}>{'★'.repeat(rating)}{'☆'.repeat(5 - rating)}</option>)}
-                      </select>
-                    </div>
-                    <div className="dash-form-group">
-                      <label>{t('clientDashboard.reviewComment', 'Comentario (opcional)')}</label>
-                      <textarea className="glass-input" rows={3} maxLength={1000} value={draft.comment} onChange={e => setReviewDrafts(p => ({ ...p, [appointment.appointment_id]: { ...draft, comment: e.target.value } }))} />
-                    </div>
-                    <button className="dash-btn dash-btn-primary" type="submit" disabled={reviewSubmitting === appointment.appointment_id}>
-                      {reviewSubmitting === appointment.appointment_id ? t('common.loading') : t('clientDashboard.submitReview', 'Enviar reseña')}
-                    </button>
-                  </form>
-                );
-              })}
-            </div>
-          </div>
-        )}
-        {clientReviews.length === 0 ? (
-          <EmptyState message={t('clientDashboard.noReviews', 'Todavía no dejaste reseñas.')} />
-        ) : (
-          <div className="flex flex-col gap-12">
-            {clientReviews.map(review => (
-              <article key={review.id} className="glass-panel p-16">
-                <div className="flex justify-between flex-wrap gap-8">
-                  <a href={`/p/${review.slug}`} className="font-600">{review.business_name}</a>
-                  <span style={{ color: '#d6a84f' }}>{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}</span>
-                </div>
-                {review.service && <p className="text-muted my-8">{review.service}{review.appointment_date ? ` · ${new Date(review.appointment_date).toLocaleDateString()}` : ''}</p>}
-                <p className="my-8" style={{ whiteSpace: 'pre-wrap' }}>{review.comment || 'Sin comentario'}</p>
-                <small className="text-muted">{review.approved ? 'Publicada' : 'Pendiente de aprobación'} · {new Date(review.created_at).toLocaleDateString()}</small>
-                {review.reply && <p className="mt-8"><strong>Respuesta del negocio: </strong>{review.reply}</p>}
-              </article>
-            ))}
           </div>
         )}
       </div>
