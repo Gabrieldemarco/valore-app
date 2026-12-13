@@ -6,7 +6,17 @@ import { useDashboard } from '../dashboardContext';
 
 export function useAppointmentCRUD() {
   const { t } = useTranslation();
-  const { addToast, loadAppointments, loadClients } = useDashboard();
+  const {
+    addToast,
+    loadAppointments,
+    loadClients,
+    setFilterDate,
+    setFilterMode,
+    setFilterStatus,
+    setFilterPhone,
+    setSelectedStaff,
+    setPage,
+  } = useDashboard();
 
   const updateAppointmentStatus = useCallback(async (id: number, status: string) => {
     const labels: Record<string, string> = {
@@ -65,6 +75,12 @@ export function useAppointmentCRUD() {
       await api.post('/api/appointments', body);
       clearApiCache();
       addToast(t('staffDashboard.toastAppointmentCreated'), 'success');
+      setPage(1);
+      setFilterMode('day');
+      setFilterStatus('');
+      setFilterPhone('');
+      setFilterDate(form.appointmentDate);
+      setSelectedStaff(form.staffId ? parseInt(form.staffId, 10) : '');
       loadAppointments();
       loadClients();
       try { new BroadcastChannel('dashboard-sync').postMessage('reload'); } catch { /* broadcast not supported */ }
@@ -73,7 +89,18 @@ export function useAppointmentCRUD() {
       addToast(err instanceof Error ? err.message : t('staffDashboard.toastCreateAppointmentError'), 'error');
       return false;
     }
-  }, [addToast, t, loadAppointments, loadClients]);
+  }, [
+    addToast,
+    t,
+    loadAppointments,
+    loadClients,
+    setFilterDate,
+    setFilterMode,
+    setFilterStatus,
+    setFilterPhone,
+    setSelectedStaff,
+    setPage,
+  ]);
 
   const addBlockedDate = useCallback(async (date: string, reason: string) => {
     if (!date) return false;
