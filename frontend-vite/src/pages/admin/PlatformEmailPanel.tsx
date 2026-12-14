@@ -22,13 +22,13 @@ export default function PlatformEmailPanel({ showToast }: { showToast: (msg: str
   );
   const load = async () => {
     const result = await fetchSettings();
-    setSettings(result.settings);
+    setSettings(result.settings || emptySettings);
   };
   useEffect(() => {
     let active = true;
     fetchSettings()
       .then(result => {
-        if (active) setSettings(result.settings);
+        if (active) setSettings(result.settings || emptySettings);
       })
       .catch(() => {
         if (active) showToast(tr('loadError'), 'error');
@@ -48,7 +48,7 @@ export default function PlatformEmailPanel({ showToast }: { showToast: (msg: str
     setBusy(true);
     try {
       const result = await api.put<{ settings: Settings }>('/api/super-admin/email-settings', { ...settings, password }, 'superAdmin');
-      setSettings(result.settings);
+      setSettings(result.settings || emptySettings);
       setPassword('');
       showToast(tr('saved'), 'success');
     } catch (err: unknown) {

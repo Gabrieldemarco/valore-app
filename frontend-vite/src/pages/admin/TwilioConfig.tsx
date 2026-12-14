@@ -12,7 +12,7 @@ export default function TwilioConfigPanel({ config, setConfig, showToast }: Prop
   const { t } = useTranslation();
   const handleSave = async () => {
     try {
-      await api.put('/api/super-admin/config', { key: 'twilio', value: config });
+      await api.put('/api/super-admin/config', { key: 'twilio', value: config }, 'superAdmin');
       showToast(t('adminDashboard.toastTwilioSaved'), 'success');
     } catch {
       showToast(t('adminDashboard.toastTwilioError'), 'error');

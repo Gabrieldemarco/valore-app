@@ -29,7 +29,7 @@ export default function PlanPricesPanel({ planPrices, setPlanPrices, showToast }
       } else {
         body[field] = value;
       }
-      await api.put(`/api/super-admin/plan-prices/${plan.plan_name}`, body);
+      await api.put(`/api/super-admin/plan-prices/${plan.plan_name}`, body, 'superAdmin');
       setPlanPrices(prev => prev.map(p =>
         p.plan_name === plan.plan_name
           ? { ...p, [field]: value === '' ? null : value, updated_at: new Date().toISOString() }

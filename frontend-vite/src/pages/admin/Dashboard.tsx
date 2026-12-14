@@ -28,7 +28,7 @@ function DashboardInner() {
   const handleSetTrial = async (id: number) => {
     if (!window.confirm(t('adminDashboard.confirmSetTrial'))) return;
     try {
-      await api.post(`/api/super-admin/tenants/${id}/set-trial`, { days: 15 });
+      await api.post(`/api/super-admin/tenants/${id}/set-trial`, { days: 15 }, 'superAdmin');
       showToast(t('adminDashboard.toastTrialSet'), 'success');
       loadData();
     } catch (err: unknown) {
