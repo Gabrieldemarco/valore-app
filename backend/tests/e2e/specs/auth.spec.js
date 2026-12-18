@@ -5,7 +5,7 @@ test.describe('Flujo de autenticación', () => {
 
   test('página de login de staff se renderiza', async ({ page }) => {
     await page.goto('/staff/login');
-    await expect(page).toHaveTitle(/Acceso Peluqueros/i);
+    await expect(page.locator('h1')).toBeVisible();
     await expect(page.locator('form')).toBeVisible();
     await expect(page.locator('input[type="email"]')).toBeVisible();
     await expect(page.locator('input[type="password"]')).toBeVisible();

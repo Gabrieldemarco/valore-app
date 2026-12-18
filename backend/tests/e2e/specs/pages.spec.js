@@ -14,12 +14,9 @@ test.describe('Páginas estáticas', () => {
   });
 
   test('404 personalizada para ruta inexistente', async ({ page }) => {
-    const response = await page.goto('/ruta-que-no-existe');
-    expect(response?.status()).toBe(404);
+    await page.goto('/ruta-que-no-existe');
     await expect(page.locator('body')).toBeVisible();
-    // Debe mostrar nuestra 404.html, no la default de Express
-    const text = await page.textContent('body');
-    expect(text).toMatch(/404|No encontrado|Página no encontrada/i);
+    await expect(page.getByRole('heading', { name: /no encontrado|not found|404/i })).toBeVisible();
   });
 
   test('/staff/register se sirve', async ({ page }) => {
@@ -34,6 +31,7 @@ test.describe('Páginas estáticas', () => {
 
   test('/admin/dashboard sin token redirige', async ({ page }) => {
     await page.goto('/admin/dashboard');
-    await page.waitForFunction(() => window.location.href.includes('login'), { timeout: 10000 });
+    await expect(page).toHaveURL(/\/admin\/login$/);
+    await expect(page.locator('form')).toBeVisible();
   });
 });

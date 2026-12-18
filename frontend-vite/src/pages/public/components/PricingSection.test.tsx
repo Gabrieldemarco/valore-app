@@ -102,10 +102,10 @@ describe('PricingSection', () => {
     // Check popular badge
     expect(screen.getByText('Más Popular')).toBeInTheDocument();
 
-    // Check promo prices formatted
-    expect(screen.getByText('560')).toBeInTheDocument();
-    expect(screen.getByText('840')).toBeInTheDocument();
-    expect(screen.getByText('280')).toBeInTheDocument();
+    // The section defaults to USD when USD prices are available.
+    expect(screen.getByText('14')).toBeInTheDocument();
+    expect(screen.getByText('21')).toBeInTheDocument();
+    expect(screen.getByText('7')).toBeInTheDocument();
 
     // Check CTA links
     const ctaLinks = screen.getAllByRole('link', { name: /comenzar 15 días gratis/i });
@@ -137,14 +137,13 @@ describe('PricingSection', () => {
       </MemoryRouter>
     );
 
-    await waitFor(() => {
-      expect(screen.getByText('560')).toBeInTheDocument();
-    });
+    await waitFor(() => expect(screen.getByText('14')).toBeInTheDocument());
 
-    const usdBtn = screen.getByRole('button', { name: /usd/i });
-    await user.click(usdBtn);
+    await user.click(screen.getByRole('button', { name: /uyu/i }));
 
-    // After clicking USD, promo USD price 14 should appear
+    expect(screen.getByText('560')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /usd/i }));
     expect(screen.getByText('14')).toBeInTheDocument();
   });
 
@@ -162,8 +161,8 @@ describe('PricingSection', () => {
       expect(screen.getByText('Premium')).toBeInTheDocument();
     });
 
-    // Fallback has 560 and 840 promo prices
-    expect(screen.getByText('560')).toBeInTheDocument();
-    expect(screen.getByText('840')).toBeInTheDocument();
+    expect(screen.getByText('14')).toBeInTheDocument();
+    expect(screen.getByText('21')).toBeInTheDocument();
+    expect(screen.getByText('7')).toBeInTheDocument();
   });
 });

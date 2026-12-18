@@ -1,4 +1,4 @@
-import { Queue, Job } from 'bullmq';
+import { Queue } from 'bullmq';
 import IORedis from 'ioredis';
 import logger from './logger';
 
@@ -9,9 +9,9 @@ const redisConfig = {
   enableReadyCheck: false,
 };
 
-const connection = new IORedis(redisConfig);
+const connection = process.env.NODE_ENV === 'e2e' ? undefined : new IORedis(redisConfig);
 
-const notificationQueue = new Queue('notifications', { connection });
+const notificationQueue = connection ? new Queue('notifications', { connection }) : undefined;
 
 export type NotificationType = 'email' | 'sms' | 'whatsapp' | 'push';
 
@@ -38,6 +38,8 @@ const PRIORITY_MAP: Record<string, number> = {
 };
 
 export async function enqueueNotification(data: NotificationData, opts?: { priority?: number; delay?: number }) {
+  if (!notificationQueue) return { simulated: true };
+
   try {
     const priority = opts?.priority ?? PRIORITY_MAP[data.priority || 'normal'] ?? 1;
     const job = await notificationQueue.add(

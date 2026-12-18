@@ -126,7 +126,7 @@ function verifyMercadoPagoWebhook(req) {
  */
 function extractPaymentId(req) {
   const payload = req.body || {};
-  const fromQuery = req.query['data.id'] ?? String(req.query.id ?? '');
+  const fromQuery = req.query['data.id'] || req.query.id;
   const fromBody = payload?.data?.id ?? payload?.id;
   const id = fromQuery ?? fromBody;
   return id != null && id !== '' ? String(id) : null;

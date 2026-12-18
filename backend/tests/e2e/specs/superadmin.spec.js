@@ -94,7 +94,19 @@ test.describe('Panel Superadmin', () => {
     });
     const { token } = await loginRes.json();
 
-    const res = await request.put('/api/super-admin/tenants/1', {
+    const createRes = await request.post('/api/super-admin/tenants', {
+      headers: { Authorization: `Bearer ${token}` },
+      data: {
+        business_name: 'Tenant para actualizar',
+        slug: 'update-e2e-pelu',
+        email: 'update-e2e@pelu.com',
+        plan: 'free'
+      }
+    });
+    expect(createRes.status()).toBe(201);
+    const { tenant } = await createRes.json();
+
+    const res = await request.put(`/api/super-admin/tenants/${tenant.id}`, {
       headers: { Authorization: `Bearer ${token}` },
       data: { business_name: 'Pelu Updated' }
     });

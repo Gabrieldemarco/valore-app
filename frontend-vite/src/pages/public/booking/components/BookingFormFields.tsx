@@ -197,13 +197,15 @@ const BookingFormFields = ({
 
       <div className="form-group">
         <label htmlFor="clientEmail">
-          {t('booking.emailLabel')}
+          {t('booking.emailLabel')} *
         </label>
         <input
           id="clientEmail"
           type="email"
           value={clientEmail}
           onChange={(e) => onSetClientEmail(e.target.value)}
+          required
+          autoComplete="email"
           className="form-input"
         />
       </div>

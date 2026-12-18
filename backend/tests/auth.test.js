@@ -102,6 +102,7 @@ describe('Autenticación', () => {
       queryOne.mockResolvedValueOnce(null);
       query.mockResolvedValueOnce({ rows: [{ id: 1 }] });
       query.mockResolvedValueOnce({ rows: [] });
+      query.mockResolvedValueOnce({ rows: [{ feature_code: 'pos_basic' }] });
       query.mockResolvedValueOnce({ rows: [] });
       query.mockResolvedValueOnce({ rows: [] });
       const res = await request(app)
@@ -113,6 +114,10 @@ describe('Autenticación', () => {
         });
       expect(res.status).toBe(201);
       expect(res.body.slug).toBeDefined();
+      expect(query).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO tenant_permissions'),
+        [1, 'free']
+      );
     });
   });
 

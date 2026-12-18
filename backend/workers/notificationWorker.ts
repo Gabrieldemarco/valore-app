@@ -114,7 +114,7 @@ async function processSMS(data: NotificationData) {
   return { simulated: true };
 }
 
-const worker = new Worker(
+const worker = connection ? new Worker(
   'notifications',
   async (job: Job) => {
     const data: NotificationData = job.data;
@@ -141,9 +141,9 @@ const worker = new Worker(
     connection,
     concurrency: 5,
   }
-);
+) : null;
 
-worker.on('failed', (job, err) => {
+worker?.on('failed', (job, err) => {
   logger.error('❌ Notificación fallida', {
     jobId: job?.id,
     type: job?.data?.type,
@@ -153,17 +153,17 @@ worker.on('failed', (job, err) => {
   });
 });
 
-worker.on('completed', (job) => {
+worker?.on('completed', (job) => {
   logger.info('✅ Notificación completada', {
     jobId: job.id,
     type: job.data.type,
   });
 });
 
-worker.on('error', (err) => {
+worker?.on('error', (err) => {
   logger.error('Worker error:', err);
 });
 
-logger.info('🔔 Worker de notificaciones iniciado (concurrency: 5)');
+if (worker) logger.info('🔔 Worker de notificaciones iniciado (concurrency: 5)');
 
 export default worker;

@@ -52,7 +52,7 @@ describe('BookingFormFields', () => {
     expect(countrySelect).toHaveValue('BR');
     fireEvent.change(phone, { target: { value: '+55 11 91234 5678' } });
     expect(onSetClientPhone).toHaveBeenLastCalledWith('+5511912345678');
-    expect(screen.getByLabelText(/booking\.emailLabel/)).not.toBeRequired();
+    expect(screen.getByLabelText(/booking\.emailLabel/)).toBeRequired();
   });
 
   it.each(['099 123 456', '59899123456'])(

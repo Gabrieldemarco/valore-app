@@ -930,6 +930,7 @@
     "toastPaymentSuccess": "Payment successful. Your plan is active.",
     "toastPaymentFailure": "The payment could not be completed. Please try again.",
     "toastPaymentPending": "Payment pending. We'll notify you when it clears.",
+    "toastTrialExpired": "Your trial period has expired. Choose a plan to continue.",
     "toastLoadAppointmentsError": "Error loading appointments",
     "toastLoadServicesError": "Error loading services",
     "toastLoadClientsError": "Error loading clients",

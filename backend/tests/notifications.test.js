@@ -56,26 +56,36 @@ describe('sendClientConfirmation', () => {
     const result = await sendClientConfirmation(mockAppointment, mockTenant);
     expect(result.success).toBe(true);
     expect(result.simulated).toBeUndefined();
+    expect(enqueueNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'email',
+        to: mockAppointment.client_email,
+        tenantId: mockTenant.id,
+      })
+    );
   });
 
   test('salta cuando no hay client_email', async () => {
     const result = await sendClientConfirmation({ ...mockAppointment, client_email: null }, mockTenant);
     expect(result.success).toBe(true);
-    expect(result.skipped).toBe('No email provided');
+    expect(result.enqueued).toBe(true);
+    expect(enqueueNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'whatsapp', to: mockAppointment.client_phone })
+    );
   });
 
-  test('simula cuando no hay SMTP_USER', async () => {
+  test('encola la notificación para el worker aunque falte SMTP_USER global', async () => {
     delete process.env.SMTP_USER;
     const result = await sendClientConfirmation(mockAppointment, mockTenant);
     expect(result.success).toBe(true);
-    expect(result.simulated).toBe(true);
+    expect(result.enqueued).toBe(true);
   });
 
-  test('simula cuando no hay SMTP_PASS', async () => {
+  test('encola la notificación para el worker aunque falte SMTP_PASS global', async () => {
     delete process.env.SMTP_PASS;
     const result = await sendClientConfirmation(mockAppointment, mockTenant);
     expect(result.success).toBe(true);
-    expect(result.simulated).toBe(true);
+    expect(result.enqueued).toBe(true);
   });
 
   test('incluye bienvenida y la hora local del cliente en el correo inicial', async () => {
@@ -126,10 +136,10 @@ describe('notifyStaff', () => {
     expect(result.skipped).toBe('No recipients configured');
   });
 
-  test('simula cuando no hay SMTP_USER', async () => {
+  test('encola el aviso del staff aunque falte SMTP_USER global', async () => {
     delete process.env.SMTP_USER;
     const result = await notifyStaff(mockAppointment, mockTenant);
     expect(result.success).toBe(true);
-    expect(result.simulated).toBe(true);
+    expect(result.enqueued).toBe(true);
   });
 });

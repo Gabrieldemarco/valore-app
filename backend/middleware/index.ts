@@ -88,10 +88,16 @@ function authenticateSuperAdmin(req, res, next) {
 async function checkTenantActive(req, res, next) {
   try {
     const tenant = await queryOne(
-      'SELECT status, plan FROM tenants WHERE id = $1',
+      'SELECT status, plan, trial_end_date FROM tenants WHERE id = $1',
       [req.user.tenant_id]
     );
     if (!tenant) return res.status(404).json({ error: 'Peluquería no encontrada' });
+    if (tenant.plan === 'free' && tenant.trial_end_date && new Date() > new Date(tenant.trial_end_date)) {
+      return res.status(403).json({
+        error: 'El período de prueba ha finalizado. Contratá un plan para continuar.',
+        code: 'TRIAL_EXPIRED',
+      });
+    }
     if (tenant.status !== 'active') {
       return res.status(403).json({ error: 'Cuenta suspendida. Contactá al administrador.' });
     }
@@ -115,7 +121,10 @@ async function checkTrialExpiration(req, res, next) {
     );
     if (!tenant) return res.status(404).json({ error: 'Peluquería no encontrada' });
     if (tenant.plan === 'free' && tenant.trial_end_date && new Date() > new Date(tenant.trial_end_date)) {
-      return res.status(403).json({ error: 'El período de prueba ha finalizado. Contratá un plan para continuar.' });
+      return res.status(403).json({
+        error: 'El período de prueba ha finalizado. Contratá un plan para continuar.',
+        code: 'TRIAL_EXPIRED',
+      });
     }
     req.tenantTrial = tenant;
     next();

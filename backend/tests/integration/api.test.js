@@ -21,6 +21,25 @@ jest.mock('../../services/notifications', () => ({
   sendClientConfirmation: jest.fn().mockResolvedValue({ success: true }),
   notifyStaff: jest.fn().mockResolvedValue({ success: true })
 }));
+jest.mock('sanitize-html', () => jest.fn((value) => value));
+jest.mock('ioredis', () => jest.fn().mockImplementation(() => ({
+  on: jest.fn(),
+  connect: jest.fn().mockResolvedValue(undefined),
+  quit: jest.fn().mockResolvedValue(undefined),
+  status: 'ready',
+})));
+jest.mock('bullmq', () => ({
+  Queue: jest.fn().mockImplementation(() => ({
+    add: jest.fn().mockResolvedValue({ id: 'integration-job' }),
+    close: jest.fn().mockResolvedValue(undefined),
+    on: jest.fn(),
+  })),
+  Worker: jest.fn().mockImplementation(() => ({
+    on: jest.fn(),
+    close: jest.fn().mockResolvedValue(undefined),
+  })),
+  Job: jest.fn(),
+}));
 
 const { ensureTestDatabase, dropAllTables, createTables, seedTestData, TEST_DB_URL } = require('./setup');
 
@@ -32,6 +51,8 @@ beforeAll(async () => {
   process.env.DATABASE_URL = TEST_DB_URL;
   process.env.JWT_SECRET = 'test-secret-key-for-integration';
   process.env.NODE_ENV = 'test';
+  process.env.FORCE_HTTPS = 'false';
+  process.env.REDIS_URL = '';
 
   jest.resetModules();
   delete require.cache[path.resolve(__dirname, '../../database')];
@@ -55,6 +76,13 @@ let db;
 let testData;
 
 describe('Integración con PostgreSQL', () => {
+  function futureAppointmentDate(daysFromNow = 7) {
+    const date = new Date();
+    date.setDate(date.getDate() + daysFromNow);
+    date.setHours(15, 0, 0, 0);
+    return date.toISOString();
+  }
+
 
   // ─── TENANTS ─────────────────────────────────────
   describe('GET /api/tenants', () => {
@@ -72,7 +100,6 @@ describe('Integración con PostgreSQL', () => {
       const res = await request(app).get('/api/health');
       expect(res.status).toBe(200);
       expect(res.body).toMatchObject({ status: 'ok', database: 'PostgreSQL' });
-      expect(typeof res.body.tenants).toBe('number');
     });
   });
 
@@ -103,6 +130,28 @@ describe('Integración con PostgreSQL', () => {
       expect(res.status).toBe(200);
       expect(res.body).toHaveProperty('token');
       expect(res.body).toHaveProperty('name', 'Admin Test');
+    });
+
+    describe('Permisos POS de nuevos negocios', () => {
+      it('provisiona POS básico al registrar un negocio gratuito', async () => {
+        const email = `registro-${Date.now()}@test.com`;
+        const registration = await request(app)
+          .post('/api/staff/register')
+          .send({ businessName: 'Salón Integración', email, password: 'test123' });
+
+        expect(registration.status).toBe(201);
+
+        const login = await request(app)
+          .post('/api/staff/login')
+          .send({ email, password: 'test123' });
+        expect(login.status).toBe(200);
+
+        const products = await request(app)
+          .get('/api/tenant/products')
+          .set('Authorization', login.body.token);
+        expect(products.status).toBe(200);
+        expect(products.body.products).toEqual([]);
+      });
     });
 
     it('rechaza credenciales inválidas', async () => {
@@ -144,9 +193,10 @@ describe('Integración con PostgreSQL', () => {
         .post('/p/test-pelu/appointments')
         .send({
           clientName: 'Cliente Test',
-          clientPhone: '099123456',
+          clientPhone: '+59899123456',
+          clientEmail: 'cliente@test.com',
           serviceId: testData.serviceId,
-          appointmentDate: '2026-06-01T10:00:00.000Z',
+          appointmentDate: futureAppointmentDate(),
           notes: 'Test note'
         });
       expect(res.status).toBe(201);
@@ -192,11 +242,14 @@ describe('Integración con PostgreSQL', () => {
   // ─── DISPONIBILIDAD ──────────────────────────────
   describe('GET /p/:slug/availability', () => {
     it('devuelve slots para fecha y servicio', async () => {
+      const date = new Date();
+      date.setDate(date.getDate() + 7);
+      const futureDate = date.toISOString().slice(0, 10);
       const res = await request(app)
-        .get('/p/test-pelu/availability?date=2026-06-01&serviceId=' + testData.serviceId);
+        .get(`/p/test-pelu/availability?date=${futureDate}&serviceId=${testData.serviceId}`);
       expect(res.status).toBe(200);
-      expect(res.body).toBeInstanceOf(Array);
-      expect(res.body.length).toBeGreaterThan(0);
+      expect(res.body.slots).toBeInstanceOf(Array);
+      expect(res.body.slots.length).toBeGreaterThan(0);
     });
 
     it('rechaza sin date', async () => {

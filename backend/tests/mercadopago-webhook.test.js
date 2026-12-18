@@ -4,6 +4,7 @@ const {
   computeSignature,
   verifyMercadoPagoWebhook,
   parseXSignature,
+  extractPaymentId,
 } = require('../services/mercadopago-webhook');
 
 describe('MercadoPago webhook signature', () => {
@@ -34,6 +35,14 @@ describe('MercadoPago webhook signature', () => {
   it('parsea x-signature correctamente', () => {
     const parsed = parseXSignature('ts=1704908010,v1=abc123');
     expect(parsed).toEqual({ ts: '1704908010', v1: 'abc123' });
+  });
+
+  it('extrae el ID desde una notificación JSON sin ID de query', () => {
+    const req = {
+      query: {},
+      body: { type: 'payment', data: { id: 'test-123' } },
+    };
+    expect(extractPaymentId(req)).toBe('test-123');
   });
 
   it('acepta firma válida', () => {

@@ -117,7 +117,10 @@ describe('Appointments', () => {
       expect(res.status).toBe(201);
       expect(res.body.appointment).toBeDefined();
       expect(require('../services/notifications').sendClientConfirmation).toHaveBeenCalledWith(
-        expect.objectContaining({ client_timezone: 'America/Montevideo' }),
+        expect.objectContaining({
+          client_timezone: 'America/Montevideo',
+          client_email: 'juan@example.com',
+        }),
         expect.any(Object),
         expect.objectContaining({ isNewClient: true, awaitingDeposit: false })
       );
@@ -152,18 +155,35 @@ describe('Appointments', () => {
       mockIdentifyTenant();
       const res = await request(app)
         .post('/p/test/appointments')
-        .send({ clientName: 'J', clientPhone: '099123456', serviceId: 1, appointmentDate: futureDate() });
+        .send({ clientName: 'J', clientPhone: '099123456', clientEmail: 'juan@example.com', serviceId: 1, appointmentDate: futureDate() });
       expect(res.status).toBe(400);
     });
 
-    it('rechaza reservas sin correo electrónico', async () => {
-      mockIdentifyTenant();
+    it('rechaza reservar si falta el correo electrónico', async () => {
+      mockPublicBooking();
       const res = await request(app)
         .post('/p/test/appointments')
         .send({
           clientName: 'Juan Pérez',
           clientPhone: '+59899123456',
           clientTimezone: 'America/Montevideo',
+          serviceId: 1,
+          appointmentDate: futureDate()
+        });
+      expect(res.status).toBe(400);
+      expect(res.body.errors).toEqual(expect.arrayContaining([
+        expect.objectContaining({ msg: 'El correo electrónico es obligatorio' })
+      ]));
+    });
+
+    it('rechaza reservar con un correo electrónico inválido', async () => {
+      mockPublicBooking();
+      const res = await request(app)
+        .post('/p/test/appointments')
+        .send({
+          clientName: 'Juan Pérez',
+          clientPhone: '+59899123456',
+          clientEmail: 'no-es-un-email',
           serviceId: 1,
           appointmentDate: futureDate()
         });
@@ -231,6 +251,21 @@ describe('Appointments', () => {
         .get('/api/appointments?date=2026-06-01')
         .set('Authorization', staffToken);
       expect(res.status).toBe(200);
+    });
+
+    it('identifica una prueba vencida aunque el tenant ya esté suspendido', async () => {
+      queryOne.mockResolvedValueOnce({
+        status: 'suspended',
+        plan: 'free',
+        trial_end_date: new Date(Date.now() - 60_000),
+      });
+
+      const res = await request(app)
+        .get('/api/appointments')
+        .set('Authorization', staffToken);
+
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe('TRIAL_EXPIRED');
     });
   });
 

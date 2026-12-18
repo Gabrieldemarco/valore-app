@@ -31,11 +31,15 @@ export default function useLandingBooking(params: UseLandingBookingParams) {
       setErrMsg(t('landing.phoneDigitsError'));
       return;
     }
+    if (!clientEmail.trim()) {
+      setErrMsg(t('landing.emailRequiredError'));
+      return;
+    }
     const apptDate = selectedSlot?.datetime || selectedDate;
     try {
        const body: Record<string, unknown> = {
          clientName, clientPhone,
-         clientEmail: clientEmail.trim() || undefined,
+         clientEmail: clientEmail.trim(),
          clientTimezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
          serviceId: selectedService,
          appointmentDate: apptDate,

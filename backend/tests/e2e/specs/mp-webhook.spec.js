@@ -18,8 +18,8 @@ test.describe('Webhook MercadoPago', () => {
         data: { id: 'test-123' },
       }
     });
-    expect(response.status()).toBe(200);
     const text = await response.text();
+    expect(response.status(), text).toBe(200);
     expect(text).toContain('OK');
   });
 

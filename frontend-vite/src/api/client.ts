@@ -27,6 +27,18 @@ interface RequestOptions {
   cache?: boolean;
 }
 
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
 function getToken(role?: 'staff' | 'client' | 'superAdmin'): string | null {
   if (role) {
     return localStorage.getItem(`${role === 'superAdmin' ? 'superAdmin' : role}Token`);
@@ -63,7 +75,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   }
 
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || data.message || 'Request failed');
+  if (!res.ok) {
+    throw new ApiError(data.error || data.message || 'Request failed', res.status, data.code);
+  }
 
   if (method === 'GET' && shouldCache) setCache(cacheKey, data);
 

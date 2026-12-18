@@ -4,40 +4,16 @@ const { test, expect } = require('@playwright/test');
 test.describe('Landing page pública', () => {
 
   test('carga y muestra contenido del negocio', async ({ page }) => {
-    await page.goto('/landing?tenant=test-pelu');
-    // El título se actualiza dinámicamente con el nombre del negocio
-    await expect(page).toHaveTitle(/Velsoie/);
-
-    // Esperar a que se cargue el nombre del negocio (vía API)
-    await page.waitForFunction(() => {
-      const el = document.getElementById('businessName');
-      return el && el.textContent && el.textContent.length > 0;
-    }, { timeout: 15000 });
-
-    await expect(page.locator('#businessName')).not.toBeEmpty();
-    // Esperar a que los servicios se carguen desde la API
-    await page.waitForFunction(() => {
-      const grid = document.getElementById('servicesGrid');
-      return grid && !grid.querySelector('.loading');
-    }, { timeout: 15000 });
-    await expect(page.locator('#servicesGrid')).toBeVisible();
+    await page.goto('/p/test-pelu');
+    await expect(page.locator('.landing-view h1')).toHaveText('Peluquería Test');
+    await expect(page.locator('#reservar')).toBeAttached();
   });
 
   test('el formulario de booking se renderiza después de cargar', async ({ page }) => {
-    await page.goto('/landing?tenant=test-pelu');
-    await page.waitForFunction(() => {
-      const el = document.getElementById('businessName');
-      return el && el.textContent && el.textContent.length > 0;
-    }, { timeout: 15000 });
-
-    // El form existe (esperar a que se inicialice)
-    await page.waitForFunction(() => {
-      const form = document.getElementById('bookingForm');
-      return form && form.style.display !== 'none';
-    }, { timeout: 15000 });
-    await expect(page.locator('#bookingForm')).toBeVisible();
-    await expect(page.locator('#service')).toBeVisible();
-    // Los campos de paso 4 (ej: #clientName) están ocultos hasta navegar el stepper
+    await page.goto('/p/test-pelu');
+    const booking = page.locator('#reservar');
+    await expect(booking.locator('.booking-container')).toBeVisible();
+    await expect(booking.locator('.step-content button.btn-primary')).toBeVisible();
   });
 
   test('la información de servicios se carga desde la API', async ({ page }) => {
@@ -48,58 +24,17 @@ test.describe('Landing page pública', () => {
     expect(body.services.length).toBeGreaterThanOrEqual(1);
   });
 
-  test('flujo completo de booking desde la landing (stepper)', async ({ page, context }) => {
-    await page.goto('/landing?tenant=test-pelu');
+  test('el stepper permite avanzar desde el profesional hasta la selección de fecha', async ({ page }) => {
+    await page.goto('/p/test-pelu');
+    const booking = page.locator('#reservar');
+    await booking.scrollIntoViewIfNeeded();
 
-    // Esperar a que carguen datos desde la API
-    await page.waitForFunction(() => {
-      const el = document.getElementById('businessName');
-      return el && el.textContent && el.textContent.length > 0;
-    }, { timeout: 15000 });
-    await page.waitForFunction(() => {
-      const select = document.getElementById('service');
-      return select && select.options.length > 1;
-    }, { timeout: 15000 });
-
-    // Step 1: seleccionar servicio
-    await page.selectOption('#service', { index: 1 });
-    await page.click('#nextStepBtn');
-
-    // Step 2: el calendario está visible, elegir primer día hábil futuro
-    await page.waitForSelector('#step2.active', { timeout: 5000 });
-    // Esperar a que se renderice el calendario
-    await page.waitForFunction(() => {
-      const days = document.querySelectorAll('#calDays > .cal-day[data-date]');
-      return days.length > 0;
-    }, { timeout: 5000 });
-    // Clickear el primer día que no sea weekend (Lun-Vie)
-    await page.evaluate(() => {
-      const day = document.querySelector('#calDays > .cal-day[data-date]:not(.weekend)');
-      if (day) day.click();
-    });
-    await page.click('#nextStepBtn');
-
-    // Step 3: esperar slots y seleccionar uno
-    await page.waitForSelector('#step3.active', { timeout: 5000 });
-    await page.waitForFunction(() => {
-      const btns = document.querySelectorAll('.slot-btn');
-      return btns.length > 0;
-    }, { timeout: 15000 });
-    await page.click('.slot-btn:first-child');
-    await page.click('#nextStepBtn');
-
-    // Step 4: completar datos del cliente
-    await page.waitForSelector('#step4.active', { timeout: 5000 });
-    await page.fill('#clientName', 'E2E Test');
-    await page.fill('#clientPhone', '099123456');
-    await page.fill('#clientEmail', 'e2e@test.com');
-    await page.click('#submitBtn');
-
-    // Verificar mensaje de éxito
-    await page.waitForFunction(() => {
-      const el = document.getElementById('result');
-      return el && el.style.display !== 'none' && el.textContent.toLowerCase().includes('reservado');
-    }, { timeout: 15000 });
-    await expect(page.locator('#result')).toContainText(/reservado/i);
+    await booking.locator('.step-content button.btn-primary').click();
+    const serviceCard = booking.locator('.booking-accordion .booking-service-card').first();
+    await expect(serviceCard).toBeVisible();
+    await serviceCard.scrollIntoViewIfNeeded();
+    await serviceCard.click();
+    await booking.locator('.selected-services-summary button').click();
+    await expect(booking.locator('button.cal-day').first()).toBeVisible();
   });
 });

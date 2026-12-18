@@ -190,10 +190,11 @@ describe('Landing', () => {
 
     // Step 5: fill form and submit
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('Tu nombre')).toBeInTheDocument();
+      expect(screen.getByLabelText(/nombre completo/i)).toBeInTheDocument();
     });
-    await user.type(screen.getByPlaceholderText('Tu nombre'), 'María');
-    await user.type(screen.getByPlaceholderText('099 123 456'), '099123456');
+    await user.type(screen.getByLabelText(/nombre completo/i), 'María López');
+    await user.type(screen.getByPlaceholderText('99 123 456'), '99123456');
+    await user.type(screen.getByLabelText(/email|correo electrónico/i), 'maria@example.com');
     await user.click(screen.getByText('Confirmar turno'));
 
     await waitFor(() => {

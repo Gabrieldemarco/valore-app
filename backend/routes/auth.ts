@@ -164,6 +164,18 @@ export default function(loginLimiter, passwordResetLimiter) {
         [newTenantId, email, hashedPassword, businessName]
       );
 
+      const permissionsResult = await query(
+        `INSERT INTO tenant_permissions (tenant_id, feature_code, enabled, limit_value)
+         SELECT $1, feature_code, enabled, limit_value
+         FROM plan_feature_permissions
+         WHERE plan_name = $2
+         RETURNING feature_code`,
+        [newTenantId, tenantPlan]
+      );
+      if (permissionsResult.rows.length === 0) {
+        throw new Error(`No permissions configured for plan "${tenantPlan}"`);
+      }
+
       const defaultServicesByCategory: Record<string, { name: string; duration: number; price: number }[]> = {
         peluqueria: [
           { name: 'Corte de Cabello', duration: 30, price: 0 },

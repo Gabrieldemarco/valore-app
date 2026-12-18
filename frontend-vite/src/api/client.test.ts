@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { api, clearApiCache } from './client';
 
 const fakeFetch = vi.fn();
 globalThis.fetch = fakeFetch;
@@ -6,6 +7,7 @@ globalThis.fetch = fakeFetch;
 beforeEach(() => {
   fakeFetch.mockReset();
   localStorage.clear();
+  clearApiCache();
 });
 
 const API_BASE = '';
@@ -81,6 +83,21 @@ describe('api client', () => {
       json: async () => ({ error: 'Bad request' }),
     });
     await expect(request('/test')).rejects.toThrow('Bad request');
+  });
+
+  it('preserves the server error code for application handling', async () => {
+    fakeFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 403,
+      json: async () => ({ error: 'Trial expired', code: 'TRIAL_EXPIRED' }),
+    });
+
+    await expect(api.get('/api/test/trial-expired')).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 403,
+      code: 'TRIAL_EXPIRED',
+      message: 'Trial expired',
+    });
   });
 
   it('redirects on 401 and clears token', async () => {

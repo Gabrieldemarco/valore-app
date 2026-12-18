@@ -93,6 +93,25 @@ describe('Landing Page (público)', () => {
       expect(res.status).toBe(200);
       expect(res.body.services.length).toBe(2);
     });
+
+    it('no expone configuracion privada del tenant', async () => {
+      mockIdentifyTenant({
+        slug: 'public-services-safe',
+        smtp_email: 'private@example.com',
+        smtp_password: 'private-smtp-secret',
+      });
+      query.mockResolvedValueOnce({ rows: [] });
+      const res = await request(app).get('/p/public-services-safe/services');
+
+      expect(res.status).toBe(200);
+      expect(res.body.tenant).toMatchObject({
+        slug: 'public-services-safe',
+        business_name: 'Test Peluquería',
+      });
+      expect(res.body.tenant).not.toHaveProperty('notification_email');
+      expect(res.body.tenant).not.toHaveProperty('smtp_email');
+      expect(res.body.tenant).not.toHaveProperty('smtp_password');
+    });
   });
 
   describe('GET /p/:slug/landing', () => {

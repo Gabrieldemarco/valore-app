@@ -25,6 +25,7 @@
  * @property {Array} [landing_layout]
  */
 
+import Sentry from './instrument';
 import express from 'express';
 import cors from 'cors';
 import fs from 'fs';
@@ -45,14 +46,6 @@ import { i18nMiddleware } from './services/i18n';
 import { closeRedis } from './services/redis';
 require('dotenv').config();
 const config = require('./config');
-const Sentry = require('@sentry/node');
-if (process.env.SENTRY_DSN) {
-  Sentry.init({
-    dsn: process.env.SENTRY_DSN,
-    environment: process.env.NODE_ENV || 'development',
-    tracesSampleRate: parseFloat(process.env.SENTRY_TRACES_SAMPLE_RATE || '0.2'),
-  });
-}
 import { generateMonthlyInvoices, sendPaymentReminders, suspendOverdueTenants, suspendExpiredFreeTrials, backupDatabase, sendAppointmentReminders } from './cron-billing';
 import notificationWorker from './workers/notificationWorker';
 import logger, { stream as loggerStream } from './services/logger';
@@ -139,9 +132,6 @@ const responseTime = require('response-time');
 app.use(responseTime());
 app.use(compression());
 app.use(morgan('combined', { stream: loggerStream }));
-if (process.env.SENTRY_DSN) {
-  app.use(Sentry.Handlers.requestHandler());
-}
 if (config.METRICS_ENABLED) {
   app.use(metricsMiddleware);
 }
@@ -303,7 +293,7 @@ const publicLimiter = rateLimit({
 
 const apiLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 100,
+  max: parseInt(process.env.API_RATE_LIMIT_MAX || '100'),
   message: { error: 'Demasiadas solicitudes' },
   standardHeaders: true,
   legacyHeaders: false
@@ -512,7 +502,7 @@ app.get('*', (req, res) => {
 
 // ========== SENTRY ERROR HANDLER ==========
 if (process.env.SENTRY_DSN) {
-  app.use(Sentry.Handlers.errorHandler());
+  Sentry.setupExpressErrorHandler(app);
 }
 
 app.use((err: any, req: any, res: any, next: any) => {
@@ -702,7 +692,7 @@ function gracefulShutdown(signal) {
       logger.info('✅ Pool de DB cerrado');
       await closeRedis();
       try {
-        await notificationWorker.close();
+        if (notificationWorker) await notificationWorker.close();
       } catch (err) {
         logger.debug('Error closing notification worker:', err);
       }

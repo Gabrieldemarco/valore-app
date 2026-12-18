@@ -10,6 +10,15 @@ const { applyMigrations } = require('../../migrations/run-migrations');
 
 const TEST_DB_URL = process.env.TEST_DATABASE_URL ||
   'postgresql://postgres:orion1@localhost:5432/agenda_app_test';
+const testDbUrl = new URL(TEST_DB_URL);
+const TEST_DB_NAME = decodeURIComponent(testDbUrl.pathname.slice(1));
+const TEST_DB_HOST = testDbUrl.hostname.replace(/^\[|\]$/g, '');
+
+if (!['postgres:', 'postgresql:'].includes(testDbUrl.protocol)
+  || !['localhost', '127.0.0.1', '::1'].includes(TEST_DB_HOST)
+  || !/^[A-Za-z0-9_]+_test$/.test(TEST_DB_NAME)) {
+  throw new Error('Integration tests require a local PostgreSQL database whose name ends in "_test".');
+}
 
 /** @type {Pool|null} */
 let adminPool = null;
@@ -19,17 +28,16 @@ let adminPool = null;
  */
 async function ensureTestDatabase() {
   const url = new URL(TEST_DB_URL);
-  const dbName = url.pathname.slice(1);
   url.pathname = '/postgres';
 
   const tempPool = new Pool({ connectionString: url.toString(), max: 1 });
   try {
     const exists = await tempPool.query(
-      `SELECT 1 FROM pg_database WHERE datname = $1`, [dbName]
+      `SELECT 1 FROM pg_database WHERE datname = $1`, [TEST_DB_NAME]
     );
     if (exists.rows.length === 0) {
-      await tempPool.query(`CREATE DATABASE "${dbName}"`);
-      console.log('✅ Base de test creada: ' + dbName);
+      await tempPool.query(`CREATE DATABASE "${TEST_DB_NAME}"`);
+      console.log('✅ Base de test creada: ' + TEST_DB_NAME);
     }
   } finally {
     await tempPool.end();
@@ -108,6 +116,14 @@ async function seedTestData() {
     `INSERT INTO tenants (slug, business_name, notification_email, status, plan)
      VALUES ($1, $2, $3, $4, $5) RETURNING id`,
     ['test-pelu', 'Pelu Test', 'test@pelu.com', 'active', 'free']
+  );
+
+  await query(
+    `INSERT INTO tenant_permissions (tenant_id, feature_code, enabled, limit_value)
+     SELECT $1, feature_code, enabled, limit_value
+     FROM plan_feature_permissions
+     WHERE plan_name = 'free'`,
+    [tenant.id]
   );
 
   // Admin staff (usa email único para evitar conflicto con seed demo de initDB)

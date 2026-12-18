@@ -58,7 +58,7 @@ const saveWebsiteConfig = async (req: any, res: any) => {
     if (!validation.success) {
       return res.status(400).json({ 
         error: 'Configuración inválida', 
-        details: validation.error.errors 
+        details: validation.error.issues
       });
     }
     
@@ -157,7 +157,7 @@ router.post('/tenant/website/preview', async (req: any, res) => {
     if (!validation.success) {
       return res.status(400).json({ 
         error: 'Configuración inválida', 
-        details: validation.error.errors 
+        details: validation.error.issues
       });
     }
     

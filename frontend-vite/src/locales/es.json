@@ -924,6 +924,7 @@
     "toastPaymentSuccess": "Pago exitoso. Tu plan está activo.",
     "toastPaymentFailure": "El pago no pudo completarse. Intentá de nuevo.",
     "toastPaymentPending": "Pago pendiente. Te avisaremos cuando se acredite.",
+    "toastTrialExpired": "Venció tu período de prueba. Elegí un plan para continuar.",
     "toastLoadAppointmentsError": "Error al cargar turnos",
     "toastLoadServicesError": "Error al cargar servicios",
     "toastLoadClientsError": "Error al cargar clientes",

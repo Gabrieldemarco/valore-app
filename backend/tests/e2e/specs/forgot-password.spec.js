@@ -6,7 +6,7 @@ test.describe('Flujo de recuperación de contraseña', () => {
   test('página de forgot-password se renderiza', async ({ page }) => {
     await page.goto('/staff/forgot-password');
     await expect(page.locator('body')).toBeVisible();
-    await expect(page.locator('#forgotForm')).toBeVisible();
+    await expect(page.locator('form')).toBeVisible();
     await expect(page.locator('input[type="email"]')).toBeVisible();
   });
 

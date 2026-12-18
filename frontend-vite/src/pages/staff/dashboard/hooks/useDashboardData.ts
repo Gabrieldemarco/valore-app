@@ -1,5 +1,5 @@
-import { useEffect, useCallback } from 'react';
-import { api, clearApiCache } from '../../../../api/client';
+import { useEffect, useCallback, useRef } from 'react';
+import { api, ApiError, clearApiCache } from '../../../../api/client';
 import type {
   Appointment, PlanInfo, Invoice, StaffMember, ServiceItem,
   CategoryItem, TenantSettings, ClientSummary, ProductItem,
@@ -56,6 +56,18 @@ export function useDashboardData(params: DashboardDataParams) {
     setAnalyticsError, setActiveTab,
   } = params;
 
+  const trialExpiryNotified = useRef(false);
+  const handleLoadError = useCallback((error: unknown, fallbackKey: string) => {
+    if (error instanceof ApiError && error.code === 'TRIAL_EXPIRED') {
+      if (!trialExpiryNotified.current) {
+        trialExpiryNotified.current = true;
+        addToast(t('staffDashboard.toastTrialExpired'), 'error');
+      }
+      return;
+    }
+    addToast(t(fallbackKey), 'error');
+  }, [addToast, t]);
+
   const loadAppointments = useCallback(async () => {
     try {
       setLoading(true);
@@ -86,15 +98,15 @@ export function useDashboardData(params: DashboardDataParams) {
       setAppointments(data.appointments);
       setTotalPages(data.totalPages);
       setTotalAppointments(data.total);
-    } catch { addToast(t('staffDashboard.toastLoadAppointmentsError'), 'error'); } finally { setLoading(false); }
-  }, [filterStatus, filterDate, filterMode, selectedStaff, page, addToast, t, setAppointments, setTotalPages, setTotalAppointments, setLoading]);
+    } catch (error) { handleLoadError(error, 'staffDashboard.toastLoadAppointmentsError'); } finally { setLoading(false); }
+  }, [filterStatus, filterDate, filterMode, selectedStaff, page, handleLoadError, setAppointments, setTotalPages, setTotalAppointments, setLoading]);
 
   const loadServices = useCallback(async () => {
     try {
       const data = await api.get<{ services: ServiceItem[] }>('/api/tenant/services');
       setServicesList(data.services);
-    } catch { addToast(t('staffDashboard.toastLoadServicesError'), 'error'); }
-  }, [addToast, t, setServicesList]);
+    } catch (error) { handleLoadError(error, 'staffDashboard.toastLoadServicesError'); }
+  }, [handleLoadError, setServicesList]);
 
   const loadCategories = useCallback(async () => {
     try {
@@ -108,15 +120,15 @@ export function useDashboardData(params: DashboardDataParams) {
       const query = q ? `?q=${encodeURIComponent(q)}` : '';
       const data = await api.get<{ clients: ClientSummary[] }>(`/api/tenant/clients${query}`);
       setClientsList(data.clients);
-    } catch { addToast(t('staffDashboard.toastLoadClientsError'), 'error'); }
-  }, [addToast, t, setClientsList]);
+    } catch (error) { handleLoadError(error, 'staffDashboard.toastLoadClientsError'); }
+  }, [handleLoadError, setClientsList]);
 
   const loadProducts = useCallback(async () => {
     try {
       const data = await api.get<{ products: ProductItem[] }>('/api/tenant/products');
       setProductsList(data.products);
-    } catch { addToast(t('staffDashboard.toastProductLoadError'), 'error'); }
-  }, [addToast, t, setProductsList]);
+    } catch (error) { handleLoadError(error, 'staffDashboard.toastProductLoadError'); }
+  }, [handleLoadError, setProductsList]);
 
   const loadCalendarStatus = useCallback(async () => {
     try {

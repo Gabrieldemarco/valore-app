@@ -258,7 +258,7 @@ describe('SuperAdmin Routes', () => {
         .set(auth())
         .send({ mode: 'upgrade_pro' });
       expect(res.status).toBe(200);
-      expect(res.body.message).toContain('actualizada a Pro');
+      expect(res.body.message).toContain('plan Pro y reactivada');
     });
 
     it('reactiva extendiendo trial', async () => {

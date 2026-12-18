@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import AdminDashboard from './Dashboard';
 import { useAuth } from '../../contexts/AuthContext';
@@ -57,7 +57,14 @@ function setupFetch() {
 }
 
 function renderDashboard() {
-  return render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
+  return render(
+    <MemoryRouter>
+      <Routes>
+        <Route path="/admin/login" element={<div>Admin login</div>} />
+        <Route path="*" element={<AdminDashboard />} />
+      </Routes>
+    </MemoryRouter>,
+  );
 }
 
 beforeEach(() => {
@@ -73,9 +80,7 @@ beforeEach(() => {
 describe('AdminDashboard', () => {
   it('redirects to login when no superAdminToken', async () => {
     renderDashboard();
-    await waitFor(() => {
-      expect(mockNavigate).toHaveBeenCalledWith('/admin/login');
-    });
+    expect(await screen.findByText('Admin login')).toBeInTheDocument();
   });
 
   it('renders stats and tenants when authenticated', async () => {

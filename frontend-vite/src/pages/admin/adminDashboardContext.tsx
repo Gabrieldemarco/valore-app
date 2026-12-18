@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api/client';
 import { useAuth } from '../../contexts/AuthContext';
@@ -33,7 +33,6 @@ export function useAdminDashboard() {
 export function AdminDashboardProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const { superAdminToken } = useAuth();
-  const navigate = useNavigate();
   const [stats, setStats] = useState<Stats | null>(null);
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [search, setSearch] = useState('');
@@ -48,12 +47,7 @@ export function AdminDashboardProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setToastMsg(''), 3500);
   }, []);
 
-  useEffect(() => {
-    if (!superAdminToken) navigate('/admin/login');
-  }, [superAdminToken, navigate]);
-
-  const loadData = useCallback(() => {
-    api.get<Stats>('/api/super-admin/stats/billing', 'superAdmin').then(setStats).catch(() => {});
+  const loadData = useCallback(async () => {
     const loadTenants = async () => {
       const firstPage = await api.getFresh<{ tenants: Tenant[]; totalPages: number }>(
         '/api/super-admin/tenants?page=1&limit=100',
@@ -71,16 +65,32 @@ export function AdminDashboardProvider({ children }: { children: ReactNode }) {
 
       setTenants(allTenants);
     };
-    loadTenants().catch((err: unknown) => {
-      showToast(err instanceof Error ? err.message : t('adminDashboard.toastLoadError'), 'error');
-    });
-    api.get<{ config: Record<string, unknown> }>('/api/super-admin/config', 'superAdmin').then(r => {
-      if (r.config?.twilio) setTwilioConfig(r.config.twilio as TwilioConfig);
-    }).catch(() => {});
-    api.get<{ prices: PlanPrice[] }>('/api/super-admin/plan-prices', 'superAdmin').then(r => setPlanPrices(r.prices || [])).catch(() => {});
+    const results = await Promise.allSettled([
+      api.get<Stats>('/api/super-admin/stats/billing', 'superAdmin'),
+      loadTenants(),
+      api.get<{ config: Record<string, unknown> }>('/api/super-admin/config', 'superAdmin'),
+      api.get<{ prices: PlanPrice[] }>('/api/super-admin/plan-prices', 'superAdmin'),
+    ]);
+
+    if (results[0].status === 'fulfilled') setStats(results[0].value);
+    if (results[2].status === 'fulfilled' && results[2].value.config?.twilio) {
+      setTwilioConfig(results[2].value.config.twilio as TwilioConfig);
+    }
+    if (results[3].status === 'fulfilled') setPlanPrices(results[3].value.prices || []);
+
+    const errors = results
+      .filter((result): result is PromiseRejectedResult => result.status === 'rejected')
+      .map(result => result.reason instanceof Error ? result.reason.message : t('adminDashboard.toastLoadError'));
+    if (errors.length > 0) {
+      showToast(`${t('adminDashboard.toastLoadError')}: ${errors.join('; ')}`, 'error');
+    }
   }, [showToast, t]);
 
-  useEffect(loadData, [loadData]);
+  useEffect(() => {
+    // Data state is updated only after the API requests settle.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (superAdminToken) void loadData();
+  }, [loadData, superAdminToken]);
 
   const filtered = tenants.filter(t =>
     t.business_name.toLowerCase().includes(search.toLowerCase()) ||
@@ -102,6 +112,8 @@ export function AdminDashboardProvider({ children }: { children: ReactNode }) {
     toastType,
     showToast,
   };
+
+  if (!superAdminToken) return <Navigate to="/admin/login" replace />;
 
   return (
     <AdminDashboardContext.Provider value={value}>

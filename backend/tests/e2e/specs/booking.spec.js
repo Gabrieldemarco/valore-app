@@ -43,7 +43,7 @@ test.describe('API pública y booking', () => {
     const response = await page.goto(`/p/test-pelu/availability?date=${dateStr}&serviceId=${serviceId}`);
     expect(response?.status()).toBe(200);
     const body = await response?.json();
-    expect(Array.isArray(body)).toBe(true);
+    expect(Array.isArray(body.slots)).toBe(true);
   });
 
   test('booking completo vía API', async ({ page }) => {
@@ -62,7 +62,8 @@ test.describe('API pública y booking', () => {
     const response = await page.request.post('/p/test-pelu/appointments', {
       data: {
         clientName: 'María Test',
-        clientPhone: '099123456',
+        clientPhone: '+59899123456',
+        clientEmail: 'maria-e2e@test.com',
         serviceId: serviceId,
         appointmentDate: `${dateStr}T14:00:00.000Z`,
       }

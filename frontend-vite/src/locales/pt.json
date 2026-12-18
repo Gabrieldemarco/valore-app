@@ -930,6 +930,7 @@
     "toastPaymentSuccess": "Pagamento realizado. Seu plano está ativo.",
     "toastPaymentFailure": "O pagamento não pôde ser concluído. Tente novamente.",
     "toastPaymentPending": "Pagamento pendente. Avisaremos quando for creditado.",
+    "toastTrialExpired": "O período de teste expirou. Escolha um plano para continuar.",
     "toastLoadAppointmentsError": "Erro ao carregar agendamentos",
     "toastLoadServicesError": "Erro ao carregar serviços",
     "toastLoadClientsError": "Erro ao carregar clientes",

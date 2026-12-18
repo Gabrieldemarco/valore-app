@@ -21,6 +21,7 @@
   },
   "include": [
     "types.d.ts",
+    "instrument.ts",
     "server.ts",
     "database.ts",
     "cron-billing.ts",
